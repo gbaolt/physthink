@@ -1,6 +1,6 @@
-import { orpc } from '@/lib/orpc';
 import { CourseDAL } from '@/app/server/course/dal';
-import { getQueryClient } from '@/lib/query/hydration';
+import { requireSession } from '@/lib/session';
+import { QueryParamsSchema } from '@/lib/validations';
 import { DataRenderer } from '@/components/data-renderer';
 import { NextPagination } from '@/components/ui/next-pagination';
 import { queryFetch } from '@/lib/query/helper';
@@ -11,23 +11,24 @@ export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
   const { page, pageSize, query, sort, filter } = await searchParams;
-  const input = {
-    page: Number(page) || 1,
-    pageSize: Number(pageSize) || 10,
-    query,
-    sort,
-    filter,
-  };
-
-  const promise =
-    filter === 'unregistered'
-      ? getQueryClient().fetchQuery(
-          orpc.course.listPublic.queryOptions({ input })
-        )
-      : CourseDAL.publicFindMany(input);
 
   const result = await queryFetch({
-    promise,
+    promise: (async () => {
+      const input = QueryParamsSchema.parse({
+        page: page || 1,
+        pageSize: pageSize || 10,
+        query,
+        sort,
+        filter,
+      });
+
+      if (input.filter === 'unregistered') {
+        const session = await requireSession();
+        return CourseDAL.publicFindMany({ ...input, userId: session.user.id });
+      }
+
+      return CourseDAL.publicFindMany(input);
+    })(),
     fallbackMessage: 'Failed to get courses',
   });
 

@@ -1,5 +1,6 @@
-import { orpc } from '@/lib/orpc';
-import { getQueryClient } from '@/lib/query/hydration';
+import { WorkspaceDAL } from '@/app/server/workspace/dal';
+import { requireSession } from '@/lib/session';
+import { QueryParamsSchema } from '@/lib/validations';
 import { DataRenderer } from '@/components/data-renderer';
 import { queryFetch } from '@/lib/query/helper';
 import { WorkspaceCard } from '@/modules/home/workspace/components/workspace-card';
@@ -14,19 +15,17 @@ export async function WorkspaceList({
 }: Pick<RouteParams, 'searchParams'>) {
   const { page, pageSize, query, sort } = await searchParams;
 
-  const queryClient = getQueryClient();
-
-  const queryOptions = orpc.workspace.list.queryOptions({
-    input: {
-      page: Number(page) || 1,
-      pageSize: Number(pageSize) || 12,
-      query,
-      sort,
-    },
-  });
-
   const result = await queryFetch({
-    promise: queryClient.fetchQuery(queryOptions),
+    promise: (async () => {
+      const input = QueryParamsSchema.parse({
+        page: page || 1,
+        pageSize: pageSize || 12,
+        query,
+        sort,
+      });
+      const session = await requireSession();
+      return WorkspaceDAL.findMany(session.user.id, input);
+    })(),
     fallbackMessage: 'Failed to get workspaces',
   });
 

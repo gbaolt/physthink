@@ -1,11 +1,10 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { orpc } from '@/lib/orpc';
 import { CourseDAL } from '@/app/server/course/dal';
+import { getServerSession } from '@/lib/session';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query/hydration';
 import { MarkdownPreview } from '@/components/editor/markdown/preview';
 import { ContentPreview } from '@/modules/home/courses/components/content-preview';
 import { EnrollCard } from '@/modules/home/courses/components/enroll-card';
@@ -15,12 +14,10 @@ import Image from 'next/image';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 
 async function EnrollStatusButton({ courseId }: { courseId: string }) {
-  const queryClient = getQueryClient();
-  const { isEnrolled } = await queryClient.fetchQuery(
-    orpc.course.getEnrollmentStatus.queryOptions({
-      input: { courseId },
-    })
-  );
+  const session = await getServerSession();
+  const isEnrolled = session?.user
+    ? await CourseDAL.isEnrolled(courseId, session.user.id)
+    : false;
 
   return <EnrollButton courseId={courseId} isEnrolled={isEnrolled} />;
 }
