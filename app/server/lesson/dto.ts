@@ -11,6 +11,16 @@ export const LessonSchema = z.object({
   position: z.number(),
 });
 
+export const LessonOutlineSchema = LessonSchema.pick({
+  id: true,
+  title: true,
+  position: true,
+});
+
+export const PublicLessonSchema = LessonSchema.extend({
+  chapterTitle: z.string(),
+});
+
 export const CreateLessonSchema = z.object({
   title: z.string(),
   chapterId: z.string(),

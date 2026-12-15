@@ -24,7 +24,39 @@ async function cachedFindById(id: string) {
   });
 }
 
+async function cachedFindPublicById(lessonId: string, courseSlug: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(`lesson:${lessonId}`);
+
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    select: {
+      ...lessonSelect,
+      chapter: {
+        select: {
+          title: true,
+          course: { select: { id: true, slug: true } },
+        },
+      },
+    },
+  });
+
+  if (!lesson) return null;
+
+  // Chapter titles and course slugs can change without a lesson edit.
+  cacheTag(`course:${lesson.chapter.course.id}`);
+
+  if (lesson.chapter.course.slug !== courseSlug) return null;
+
+  const { chapter, ...body } = lesson;
+  return { ...body, chapterTitle: chapter.title };
+}
+
 export class LessonDAL {
+  static async findPublicById(lessonId: string, courseSlug: string) {
+    return cachedFindPublicById(lessonId, courseSlug);
+  }
 
   static async create(title: string, chapterId: string) {
     return prisma.$transaction(async (tx) => {

@@ -18,6 +18,12 @@ export {
   shield,
 };
 
+export const publicArcjet = arcjet({
+  key: process.env.ARCJET_KEY!,
+  characteristics: ['ip.src'],
+  rules: [],
+});
+
 export default arcjet({
   key: process.env.ARCJET_KEY!,
   characteristics: ['userId'],

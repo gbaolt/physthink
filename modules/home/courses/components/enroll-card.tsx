@@ -25,9 +25,10 @@ import { Loader } from '@/components/ui/loader';
 
 interface EnrollCardProps {
   course: CoursePreviewDTO;
+  isEnrolled: boolean;
 }
 
-export const EnrollCard = ({ course }: EnrollCardProps) => {
+export const EnrollCard = ({ course, isEnrolled }: EnrollCardProps) => {
   const { mutate: enroll, isPending } = useEnrollCourse();
 
   const totalLessons = course.chapters.reduce(
@@ -128,16 +129,16 @@ export const EnrollCard = ({ course }: EnrollCardProps) => {
             <Button
               size="lg"
               className="group/btn w-full gap-2 text-base"
-              disabled={isPending || course.isEnrolled}
+              disabled={isPending || isEnrolled}
               onClick={() => {
-                if (!course.isEnrolled) enroll({ courseId: course.id });
+                if (!isEnrolled) enroll({ courseId: course.id });
               }}
             >
               {isPending ? (
                 <>
                   <Loader /> Enrolling...
                 </>
-              ) : course.isEnrolled ? (
+              ) : isEnrolled ? (
                 <>
                   <CircleCheckBig /> Already enrolled
                 </>

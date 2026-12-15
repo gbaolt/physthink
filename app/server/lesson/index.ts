@@ -1,5 +1,6 @@
 import z from 'zod';
 import { admin } from '@/app/middleware/admin';
+import { authorized } from '@/app/middleware/auth';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
 import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
@@ -11,8 +12,24 @@ import {
   CreateLessonSchema,
   UpdateLessonSchema,
   LessonConfigSchema,
+  PublicLessonSchema,
 } from './dto';
 import { LessonDAL } from './dal';
+
+export const getPublicLesson = authorized
+  .route({
+    method: 'GET',
+    path: '/lesson/get-public',
+    tags: ['lesson'],
+  })
+  .use(standardSecurityMiddleware)
+  .input(z.object({ slug: z.string(), lessonId: z.string() }))
+  .output(PublicLessonSchema)
+  .handler(async ({ input, errors }) => {
+    const lesson = await LessonDAL.findPublicById(input.lessonId, input.slug);
+    if (!lesson) throw errors.NOT_FOUND({ message: 'Lesson not found' });
+    return lesson;
+  });
 
 export const getLesson = admin
   .route({

@@ -3,6 +3,8 @@ import { CourseDAL } from './dal';
 import { prisma } from '@/lib/prisma';
 import { admin } from '@/app/middleware/admin';
 import { authorized } from '@/app/middleware/auth';
+import { base } from '@/app/middleware';
+import { auth } from '@/lib/auth';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CourseSchema, QueryParamsSchema } from '@/lib/validations';
 import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
@@ -11,6 +13,7 @@ import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
 import { readSecurityMiddleware } from '@/app/middleware/arcjet/read';
 import {
   CoursePreviewSchema,
+  CourseEnrollmentStatusSchema,
   CoursesListSchema,
   DeleteCourseSchema,
   GetCourseSchema,
@@ -69,7 +72,7 @@ export const listCourses = admin
     return courses;
   });
 
-export const listPublicCourses = authorized
+export const listPublicCourses = base
   .route({
     method: 'GET',
     path: '/course/list-public',
@@ -79,10 +82,17 @@ export const listPublicCourses = authorized
   .use(readSecurityMiddleware)
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)
-  .handler(async ({ input, context }) => {
+  .handler(async ({ input, context, errors }) => {
+    let userId: string | undefined;
+    if (input.filter === 'unregistered') {
+      const session = await auth.api.getSession({ headers: context.headers });
+      if (!session?.user) throw errors.UNAUTHORIZED();
+      userId = session.user.id;
+    }
+
     const courses = await CourseDAL.publicFindMany({
       ...input,
-      userId: context.user.id,
+      ...(userId ? { userId } : {}),
     });
     return courses;
   });
@@ -123,7 +133,7 @@ export const getCourseSlug = admin
     return course;
   });
 
-export const getCourseBySlug = authorized
+export const getCourseBySlug = base
   .route({
     method: 'GET',
     path: '/course/get-by-slug',
@@ -133,12 +143,31 @@ export const getCourseBySlug = authorized
   .use(readSecurityMiddleware)
   .input(z.object({ slug: z.string() }))
   .output(CoursePreviewSchema)
-  .handler(async ({ input, context, errors }) => {
-    const course = await CourseDAL.findBySlug(input.slug, context.user.id);
+  .handler(async ({ input, errors }) => {
+    const course = await CourseDAL.findBySlug(input.slug);
     if (!course) {
       throw errors.NOT_FOUND({ message: 'Course not found' });
     }
     return course;
+  });
+
+export const getEnrollmentStatus = base
+  .route({
+    method: 'GET',
+    path: '/course/enrollment-status',
+    tags: ['course'],
+  })
+  .use(standardSecurityMiddleware)
+  .use(readSecurityMiddleware)
+  .input(z.object({ courseId: z.string() }))
+  .output(CourseEnrollmentStatusSchema)
+  .handler(async ({ input, context }) => {
+    const session = await auth.api.getSession({ headers: context.headers });
+    if (!session?.user) return { isEnrolled: false };
+
+    return {
+      isEnrolled: await CourseDAL.isEnrolled(input.courseId, session.user.id),
+    };
   });
 
 export const updateCourse = admin

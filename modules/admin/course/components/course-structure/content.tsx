@@ -10,9 +10,6 @@ import { SortableItem } from './sortable-item';
 type LessonItem = {
   id: string;
   title: string;
-  content?: string | null;
-  thumbnail?: string | null;
-  video?: string | null;
   order: number;
 };
 

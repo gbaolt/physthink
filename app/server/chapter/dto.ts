@@ -1,13 +1,13 @@
 import 'server-only';
 
 import z from 'zod';
-import { LessonSchema } from '../lesson/dto';
+import { LessonOutlineSchema } from '../lesson/dto';
 
 export const ChapterSchema = z.object({
   id: z.string(),
   title: z.string(),
   position: z.number(),
-  lessons: z.array(LessonSchema),
+  lessons: z.array(LessonOutlineSchema),
 });
 
 export const CreateChapterSchema = z.object({

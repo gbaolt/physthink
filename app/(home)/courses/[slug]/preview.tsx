@@ -15,6 +15,11 @@ export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
   const queryOptions = orpc.course.getPublic.queryOptions({ input: { slug } });
 
   const course = await queryClient.fetchQuery(queryOptions);
+  const { isEnrolled } = await queryClient.fetchQuery(
+    orpc.course.getEnrollmentStatus.queryOptions({
+      input: { courseId: course.id },
+    })
+  );
   const chaptersCount = course.chapters.length;
   const lessonsCount = course.chapters.reduce(
     (total, chapter) => total + chapter.lessons.length,
@@ -85,7 +90,7 @@ export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
         </div>
       </div>
 
-      <EnrollCard course={course} />
+      <EnrollCard course={course} isEnrolled={isEnrolled} />
     </>
   );
 };
