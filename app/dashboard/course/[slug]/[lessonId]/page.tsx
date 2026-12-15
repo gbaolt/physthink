@@ -1,6 +1,5 @@
-import { orpc } from '@/lib/orpc';
-import { getQueryClient } from '@/lib/query/hydration';
-import { ORPCError } from '@orpc/client';
+import { LessonDAL } from '@/app/server/lesson/dal';
+import { requireSession } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import { MediaVideo } from '@/components/media-uploader/media-video';
 import Image from 'next/image';
@@ -14,16 +13,11 @@ export default async function LessonPage({
   params: Promise<{ slug: string; lessonId: string }>;
 }) {
   const { slug, lessonId } = await params;
-  const currentLesson = await getQueryClient()
-    .fetchQuery(
-      orpc.lesson.getPublic.queryOptions({ input: { slug, lessonId } })
-    )
-    .catch((error: unknown) => {
-      if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-        return notFound();
-      }
-      throw error;
-    });
+  await requireSession();
+  const currentLesson = await LessonDAL.findPublicById(lessonId, slug);
+  if (!currentLesson) {
+    notFound();
+  }
 
   const { title, content, thumbnail, video, chapterTitle } = currentLesson;
 

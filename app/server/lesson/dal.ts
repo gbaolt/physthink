@@ -30,6 +30,7 @@ async function cachedFindPublicById(lessonId: string, courseSlug: string) {
   cacheTag(`lesson:${lessonId}`);
 
   const lesson = await prisma.lesson.findUnique({
+    relationLoadStrategy: 'join',
     where: { id: lessonId },
     select: {
       ...lessonSelect,

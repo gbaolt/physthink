@@ -1,31 +1,19 @@
 import { base } from '@/app/middleware';
-import { auth } from '@/lib/auth';
+import { authorized, freshAuthorized } from '@/app/middleware/auth';
+import { User } from '@/lib/auth';
 import { ORPCError } from '@orpc/server';
 
-export const adminMiddleware = base.middleware(async ({ context, next }) => {
-  const sessionData = await auth.api.getSession({
-    headers: context.headers,
-    query: {
-      disableCookieCache: true,
-    },
+const requireAdminRole = base
+  .$context<{ user: User }>()
+  .middleware(async ({ context, next }) => {
+    if (context.user.role !== 'admin') {
+      throw new ORPCError('FORBIDDEN', {
+        message: 'Admin access required',
+      });
+    }
+
+    return next();
   });
 
-  if (!sessionData?.session || !sessionData?.user) {
-    throw new ORPCError('UNAUTHORIZED');
-  }
-
-  if (sessionData.user.role !== 'admin') {
-    throw new ORPCError('FORBIDDEN', {
-      message: 'Admin access required',
-    });
-  }
-
-  return next({
-    context: {
-      session: sessionData.session,
-      user: sessionData.user,
-    },
-  });
-});
-
-export const admin = base.use(adminMiddleware);
+export const admin = freshAuthorized.use(requireAdminRole);
+export const adminRead = authorized.use(requireAdminRole);

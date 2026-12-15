@@ -1,31 +1,21 @@
-import { orpc } from '@/lib/orpc';
+import { CourseDAL } from '@/app/server/course/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
+import { requireAdminSession } from '@/lib/session';
 import { EMPTY_COURSE } from '@/common/constants/states';
 import { DataRenderer } from '@/components/data-renderer';
 import { NextPagination } from '@/components/ui/next-pagination';
 import { queryFetch } from '@/lib/query/helper';
-import { getQueryClient } from '@/lib/query/hydration';
 import CourseCard from '@/modules/admin/course/components/course-card';
 import { GridLayout } from '@/modules/admin/course/layout/grid-layout';
 
 export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort, filter } = await searchParams;
-
-  const queryClient = getQueryClient();
-
-  const queryOptions = orpc.course.list.queryOptions({
-    input: {
-      page: Number(page) || 1,
-      pageSize: Number(pageSize) || 6,
-      query,
-      sort,
-      filter,
-    },
-  });
+  await requireAdminSession();
+  const input = parseSearchQueryParams(await searchParams, 6);
 
   const result = await queryFetch({
-    promise: queryClient.fetchQuery(queryOptions),
+    promise: CourseDAL.findMany(input),
     fallbackMessage: 'Failed to get courses',
   });
 
@@ -49,8 +39,8 @@ export async function CourseList({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalCourses}
         className="py-10"
       />

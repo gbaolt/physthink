@@ -1,6 +1,8 @@
-import { orpc } from '@/lib/orpc';
-import { getQueryClient } from '@/lib/query/hydration';
+import { CourseDAL } from '@/app/server/course/dal';
+import { LessonDAL } from '@/app/server/lesson/dal';
+import { requireAdminSession } from '@/lib/session';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { Route } from 'next';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,20 +17,16 @@ import { LessonForm } from '@/modules/admin/lesson/components/lesson-form';
 
 export default async function LessonPage({ params }: RouteParams) {
   const { lessonId, courseId } = await params;
-  const queryClient = getQueryClient();
-
-  const lessonQueryOptions = orpc.lesson.get.queryOptions({
-    input: { id: lessonId },
-  });
-
-  const slugQueryOptions = orpc.course.getSlug.queryOptions({
-    input: { id: courseId },
-  });
+  await requireAdminSession();
 
   const [lesson, course] = await Promise.all([
-    queryClient.fetchQuery(lessonQueryOptions),
-    queryClient.fetchQuery(slugQueryOptions),
+    LessonDAL.findById(lessonId),
+    CourseDAL.findSlug(courseId),
   ]);
+
+  if (!lesson || !course) {
+    notFound();
+  }
 
   return (
     <>

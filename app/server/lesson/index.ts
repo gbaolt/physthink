@@ -1,5 +1,5 @@
 import z from 'zod';
-import { admin } from '@/app/middleware/admin';
+import { admin, adminRead } from '@/app/middleware/admin';
 import { authorized } from '@/app/middleware/auth';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
@@ -31,7 +31,7 @@ export const getPublicLesson = authorized
     return lesson;
   });
 
-export const getLesson = admin
+export const getLesson = adminRead
   .route({
     method: 'GET',
     path: '/lesson/get',
