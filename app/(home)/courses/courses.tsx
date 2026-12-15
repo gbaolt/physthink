@@ -1,4 +1,5 @@
 import { orpc } from '@/lib/orpc';
+import { CourseDAL } from '@/app/server/course/dal';
 import { getQueryClient } from '@/lib/query/hydration';
 import { DataRenderer } from '@/components/data-renderer';
 import { NextPagination } from '@/components/ui/next-pagination';
@@ -10,21 +11,23 @@ export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
   const { page, pageSize, query, sort, filter } = await searchParams;
+  const input = {
+    page: Number(page) || 1,
+    pageSize: Number(pageSize) || 10,
+    query,
+    sort,
+    filter,
+  };
 
-  const queryClient = getQueryClient();
-
-  const queryOptions = orpc.course.listPublic.queryOptions({
-    input: {
-      page: Number(page) || 1,
-      pageSize: Number(pageSize) || 10,
-      query,
-      sort,
-      filter,
-    },
-  });
+  const promise =
+    filter === 'unregistered'
+      ? getQueryClient().fetchQuery(
+          orpc.course.listPublic.queryOptions({ input })
+        )
+      : CourseDAL.publicFindMany(input);
 
   const result = await queryFetch({
-    promise: queryClient.fetchQuery(queryOptions),
+    promise,
     fallbackMessage: 'Failed to get courses',
   });
 

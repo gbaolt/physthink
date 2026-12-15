@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { CourseTabs } from '@/modules/admin/course/components/course-tabs';
 import { CourseForm } from '@/modules/admin/course/components/course-form';
-import { CourseStructure } from '@/modules/admin/course/components/course-structure';
+import { LazyCourseStructure } from '@/modules/admin/course/components/course-structure/lazy';
 import { orpc } from '@/lib/orpc';
 import { getQueryClient, HydrateClient } from '@/lib/query/hydration';
 import { ArrowLeft } from 'lucide-react';
@@ -39,7 +39,7 @@ export default async function EditCourse({ params }: RouteParams) {
 
       <CourseTabs
         basic={<CourseForm course={course} isEdit />}
-        structure={<CourseStructure courseId={courseId} />}
+        structure={<LazyCourseStructure courseId={courseId} />}
       />
     </HydrateClient>
   );

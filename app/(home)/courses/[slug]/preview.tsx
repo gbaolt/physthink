@@ -1,20 +1,37 @@
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
 import { orpc } from '@/lib/orpc';
+import { CourseDAL } from '@/app/server/course/dal';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getQueryClient } from '@/lib/query/hydration';
 import { MarkdownPreview } from '@/components/editor/markdown/preview';
 import { ContentPreview } from '@/modules/home/courses/components/content-preview';
 import { EnrollCard } from '@/modules/home/courses/components/enroll-card';
+import { EnrollButton } from '@/modules/home/courses/components/enroll-button';
 import { ChartColumnBig, Clock, School } from 'lucide-react';
 import Image from 'next/image';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 
+async function EnrollStatusButton({ courseId }: { courseId: string }) {
+  const queryClient = getQueryClient();
+  const { isEnrolled } = await queryClient.fetchQuery(
+    orpc.course.getEnrollmentStatus.queryOptions({
+      input: { courseId },
+    })
+  );
+
+  return <EnrollButton courseId={courseId} isEnrolled={isEnrolled} />;
+}
+
 export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
   const { slug } = await params;
-  const queryClient = getQueryClient();
-  const queryOptions = orpc.course.getPublic.queryOptions({ input: { slug } });
+  const course = await CourseDAL.findBySlug(slug);
+  if (!course) {
+    notFound();
+  }
 
-  const course = await queryClient.fetchQuery(queryOptions);
   const chaptersCount = course.chapters.length;
   const lessonsCount = course.chapters.reduce(
     (total, chapter) => total + chapter.lessons.length,
@@ -85,7 +102,16 @@ export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
         </div>
       </div>
 
-      <EnrollCard course={course} />
+      <EnrollCard
+        level={course.level}
+        duration={course.duration}
+        totalLessons={lessonsCount}
+        action={
+          <Suspense fallback={<Skeleton className="h-10 w-full rounded-md" />}>
+            <EnrollStatusButton courseId={course.id} />
+          </Suspense>
+        }
+      />
     </>
   );
 };

@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Header } from '@/modules/home/header';
-import { WelcomeBanner, getDashboardCourses } from './courses';
+import { WelcomeBanner, EnrolledCourses, AvailableCourses } from './courses';
 import { FilterProvider } from '@/context/filter-provider';
 import { FilterContent, FilterSelect, SortSelect } from '@/components/filter';
 import Link from 'next/link';
@@ -21,10 +21,6 @@ import {
 import { Settings2 } from 'lucide-react';
 
 export default function Dashboard({ searchParams }: RouteParams) {
-  const { EnrolledCourses, AvailableCourses } = getDashboardCourses({
-    searchParams,
-  });
-
   return (
     <main className="mx-auto">
       <Header />
@@ -68,7 +64,7 @@ export default function Dashboard({ searchParams }: RouteParams) {
                 }
               >
                 <FilterContent>
-                  <EnrolledCourses />
+                  <EnrolledCourses searchParams={searchParams} />
                 </FilterContent>
               </Suspense>
             </div>

@@ -1,6 +1,4 @@
-'use client';
-
-import { CoursePreviewDTO } from '@/app/server/course/dto';
+import type { ReactNode } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,28 +11,25 @@ import {
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import {
-  ArrowRight,
   BookOpen,
   ChartColumnBig,
   CircleCheck,
-  CircleCheckBig,
   ClockIcon,
 } from 'lucide-react';
-import { useEnrollCourse } from '@/queries/course';
-import { Loader } from '@/components/ui/loader';
 
 interface EnrollCardProps {
-  course: CoursePreviewDTO;
+  level: string;
+  duration: number;
+  totalLessons: number;
+  action: ReactNode;
 }
 
-export const EnrollCard = ({ course }: EnrollCardProps) => {
-  const { mutate: enroll, isPending } = useEnrollCourse();
-
-  const totalLessons = course.chapters.reduce(
-    (total, chapter) => total + chapter.lessons.length,
-    0
-  );
-
+export const EnrollCard = ({
+  level,
+  duration,
+  totalLessons,
+  action,
+}: EnrollCardProps) => {
   return (
     <div className="order-2 col-span-1">
       <div className="sticky top-20">
@@ -68,9 +63,7 @@ export const EnrollCard = ({ course }: EnrollCardProps) => {
                     </Button>
                     <span className="font-semibold">Difficulty Level</span>
                   </div>
-                  <span className="font-semibold tracking-wide">
-                    {course.level}
-                  </span>
+                  <span className="font-semibold tracking-wide">{level}</span>
                 </div>
                 <Separator />
                 <div className="flex items-center justify-between gap-2 p-3">
@@ -84,8 +77,8 @@ export const EnrollCard = ({ course }: EnrollCardProps) => {
                     <span className="font-semibold">Course Duration</span>
                   </div>
                   <span className="font-semibold tracking-wide">
-                    {course.duration}
-                    {course.duration > 1 ? ' hours' : ' hour'}
+                    {duration}
+                    {duration > 1 ? ' hours' : ' hour'}
                   </span>
                 </div>
                 <Separator />
@@ -125,29 +118,7 @@ export const EnrollCard = ({ course }: EnrollCardProps) => {
           </CardContent>
 
           <CardFooter className="bg-muted/50 border-t p-3!">
-            <Button
-              size="lg"
-              className="group/btn w-full gap-2 text-base"
-              disabled={isPending || course.isEnrolled}
-              onClick={() => {
-                if (!course.isEnrolled) enroll({ courseId: course.id });
-              }}
-            >
-              {isPending ? (
-                <>
-                  <Loader /> Enrolling...
-                </>
-              ) : course.isEnrolled ? (
-                <>
-                  <CircleCheckBig /> Already enrolled
-                </>
-              ) : (
-                <>
-                  Enroll Course
-                  <ArrowRight className="transition-transform group-hover/btn:translate-x-1.5" />
-                </>
-              )}
-            </Button>
+            {action}
           </CardFooter>
         </Card>
       </div>

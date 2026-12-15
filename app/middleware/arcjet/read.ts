@@ -1,9 +1,9 @@
-import arcjet, { slidingWindow } from '@/lib/arcjet';
+import arcjet, { publicArcjet, slidingWindow } from '@/lib/arcjet';
 import { base } from '@/app/middleware';
 import { User } from '@/lib/auth';
 
-const buildStandardAj = () =>
-  arcjet.withRule(
+const buildStandardAj = (authenticated: boolean) =>
+  (authenticated ? arcjet : publicArcjet).withRule(
     slidingWindow({
       mode: 'LIVE',
       interval: '1m',
@@ -12,15 +12,18 @@ const buildStandardAj = () =>
   );
 
 export const readSecurityMiddleware = base
-  .$context<{ request?: Request; user: User }>()
+  .$context<{ request?: Request; user?: User }>()
   .middleware(async ({ context, next, errors }) => {
     if (!context.request) {
       return next();
     }
 
-    const decision = await buildStandardAj().protect(context.request, {
-      userId: context.user.id,
-    });
+    const decision = await buildStandardAj(!!context.user).protect(
+      context.request,
+      {
+        userId: context.user?.id ?? '',
+      }
+    );
 
     if (decision.isDenied()) {
       if (decision.reason.isRateLimit())

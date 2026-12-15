@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { orpc } from '@/lib/orpc';
 import { useUpdateWorkspace } from '@/queries/workspace';
@@ -17,15 +18,39 @@ import Link from 'next/link';
 import { useSceneStore } from '@/stores/scene-store';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useUndoRedo } from '@/hooks/use-undo-redo';
-import { WorkspaceCanvas } from './canvas';
 import { PromptInputFallback } from '../layout/loading';
 import { WorkspaceToolbar } from './toolbar';
 import { WorkspaceHeader } from './workspace-header';
-import {
-  WorkspaceChat,
-  dbMessagesToAiMessages,
-  extractFeedbackMap,
-} from './chat';
+import { dbMessagesToAiMessages, extractFeedbackMap } from './chat/utils';
+
+const WorkspaceCanvas = dynamic(
+  () => import('./canvas').then((mod) => mod.WorkspaceCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="text-muted-foreground flex flex-1 items-center justify-center gap-2 text-sm">
+        <Loader /> Loading 3D canvas...
+      </div>
+    ),
+  }
+);
+
+const WorkspaceChat = dynamic(
+  () => import('./chat/workspace-chat').then((mod) => mod.WorkspaceChat),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full flex-col">
+        <div className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm">
+          <Loader /> Loading chat...
+        </div>
+        <div className="border-t p-3">
+          <PromptInputFallback />
+        </div>
+      </div>
+    ),
+  }
+);
 import {
   Empty,
   EmptyContent,

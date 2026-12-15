@@ -1,4 +1,6 @@
-import { getCourseData } from '../course';
+import { orpc } from '@/lib/orpc';
+import { getQueryClient } from '@/lib/query/hydration';
+import { ORPCError } from '@orpc/client';
 import { notFound } from 'next/navigation';
 import { MediaVideo } from '@/components/media-uploader/media-video';
 import Image from 'next/image';
@@ -12,37 +14,25 @@ export default async function LessonPage({
   params: Promise<{ slug: string; lessonId: string }>;
 }) {
   const { slug, lessonId } = await params;
-  const course = await getCourseData(slug);
+  const currentLesson = await getQueryClient()
+    .fetchQuery(
+      orpc.lesson.getPublic.queryOptions({ input: { slug, lessonId } })
+    )
+    .catch((error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
+        return notFound();
+      }
+      throw error;
+    });
 
-  if (!course) {
-    return notFound();
-  }
-
-  // Find the specific lesson across all chapters
-  let currentLesson = null;
-  let currentChapter = null;
-
-  for (const chapter of course.chapters) {
-    const lesson = chapter.lessons.find((l) => l.id === lessonId);
-    if (lesson) {
-      currentLesson = lesson;
-      currentChapter = chapter;
-      break;
-    }
-  }
-
-  if (!currentLesson) {
-    return notFound();
-  }
-
-  const { title, content, thumbnail, video } = currentLesson;
+  const { title, content, thumbnail, video, chapterTitle } = currentLesson;
 
   return (
     <div className="flex w-full flex-col gap-8 pb-6">
       <div className="w-full">
         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          Chapter: {currentChapter?.title}
+          Chapter: {chapterTitle}
         </p>
       </div>
 

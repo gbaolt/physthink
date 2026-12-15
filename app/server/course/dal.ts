@@ -32,8 +32,12 @@ export class CourseDAL {
     return cachedFindById(id);
   }
 
-  static async findBySlug(slug: string, userId?: string) {
-    return cachedFindBySlug(slug, userId);
+  static async findBySlug(slug: string) {
+    return cachedFindBySlug(slug);
+  }
+
+  static async isEnrolled(courseId: string, userId: string) {
+    return cachedIsEnrolled(courseId, userId);
   }
 
   static async findSlug(id: string) {
@@ -86,14 +90,6 @@ const courseSelect = {
 };
 
 const chapterSelect = { id: true, title: true };
-
-const lessonSelect = {
-  id: true,
-  title: true,
-  content: true,
-  thumbnail: true,
-  video: true,
-};
 
 function getSortCriteria(
   sort?: CourseSort
@@ -258,7 +254,7 @@ async function cachedFindById(id: string) {
           position: true,
           lessons: {
             orderBy: { position: 'asc' },
-            select: { ...lessonSelect, position: true },
+            select: { id: true, title: true, position: true },
           },
         },
       },
@@ -268,13 +264,10 @@ async function cachedFindById(id: string) {
   return course;
 }
 
-async function cachedFindBySlug(slug: string, userId?: string) {
+async function cachedFindBySlug(slug: string) {
   'use cache';
   cacheLife('minutes');
   cacheTag('courses');
-  if (userId) {
-    cacheTag(`enrolled-courses:${userId}`);
-  }
 
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -288,18 +281,10 @@ async function cachedFindBySlug(slug: string, userId?: string) {
           ...chapterSelect,
           lessons: {
             orderBy: { position: 'asc' },
-            select: lessonSelect,
+            select: { id: true, title: true },
           },
         },
       },
-      ...(userId
-        ? {
-            enrollments: {
-              where: { userId },
-              select: { id: true },
-            },
-          }
-        : {}),
     },
   });
 
@@ -307,12 +292,20 @@ async function cachedFindBySlug(slug: string, userId?: string) {
 
   cacheTag(`course:${course.id}`);
 
-  const { enrollments, ...rest } = course;
+  return course;
+}
 
-  return {
-    ...rest,
-    isEnrolled: userId ? (enrollments?.length ?? 0) > 0 : false,
-  };
+async function cachedIsEnrolled(courseId: string, userId: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(`course:${courseId}`, `enrolled-courses:${userId}`);
+
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { courseId, userId },
+    select: { id: true },
+  });
+
+  return enrollment !== null;
 }
 
 async function cachedListEnrolled(userId: string, params: QueryParams) {

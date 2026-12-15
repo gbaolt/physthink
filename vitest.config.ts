@@ -4,7 +4,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['app/server/workspace/**/*.test.ts', 'proxy.test.ts'],
+    include: [
+      'app/server/**/*.test.ts',
+      'components/**/*.test.tsx',
+      'proxy.test.ts',
+    ],
     globals: true,
     clearMocks: true,
   },

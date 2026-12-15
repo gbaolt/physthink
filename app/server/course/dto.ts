@@ -52,14 +52,14 @@ export const CoursePreviewSchema = z.object({
         z.object({
           id: z.string(),
           title: z.string(),
-          content: z.string().nullish(),
-          thumbnail: z.string().nullish(),
-          video: z.string().nullish(),
         })
       ),
     })
   ),
-  isEnrolled: z.boolean().default(false),
+});
+
+export const CourseEnrollmentStatusSchema = z.object({
+  isEnrolled: z.boolean(),
 });
 
 export const CoursesListSchema = z.object({

@@ -1,6 +1,6 @@
 import { cache } from 'react';
-import { orpc } from '@/lib/orpc';
-import { getQueryClient } from '@/lib/query/hydration';
+import { notFound } from 'next/navigation';
+import { CourseDAL } from '@/app/server/course/dal';
 import Image from 'next/image';
 
 import { Card } from '@/components/ui/card';
@@ -16,12 +16,19 @@ import { ChartColumnBig, ClockIcon, SchoolIcon } from 'lucide-react';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 
 export const getCourseData = cache(async (slug: string) => {
-  const queryClient = getQueryClient();
-  const queryOptions = orpc.course.getPublic.queryOptions({ input: { slug } });
-  return await queryClient.fetchQuery(queryOptions);
+  const course = await CourseDAL.findBySlug(slug);
+  if (!course) {
+    notFound();
+  }
+  return course;
 });
 
-export const CourseSidebar = async ({ slug }: { slug: string }) => {
+export const CourseSidebar = async ({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) => {
+  const { slug } = await params;
   const course = await getCourseData(slug);
 
   return (
@@ -33,7 +40,7 @@ export const CourseSidebar = async ({ slug }: { slug: string }) => {
     >
       <CourseSidebarHeader course={course} />
       <CourseSidebarProgress course={course} />
-      <CourseSidebarChapters course={course} />
+      <CourseSidebarChapters slug={course.slug} chapters={course.chapters} />
     </Sidebar>
   );
 };

@@ -4,6 +4,7 @@ import {
   deleteCourse,
   getCourse,
   getCourseBySlug,
+  getEnrollmentStatus,
   listCourses,
   listPublicCourses,
   updateCourse,
@@ -22,6 +23,7 @@ import {
   deleteLesson,
   reorderLesson,
   getLesson,
+  getPublicLesson,
   createLesson,
   updateLesson,
 } from './lesson';
@@ -47,6 +49,7 @@ export const router = {
     listPublic: listPublicCourses,
     get: getCourse,
     getPublic: getCourseBySlug,
+    getEnrollmentStatus,
     getSlug: getCourseSlug,
     update: updateCourse,
     delete: deleteCourse,
@@ -62,6 +65,7 @@ export const router = {
   lesson: {
     create: createLesson,
     get: getLesson,
+    getPublic: getPublicLesson,
     update: updateLesson,
     updateTitle: updateLessonTitle,
     delete: deleteLesson,
