@@ -15,7 +15,7 @@ import {
   WorkspaceListSchema,
 } from './dto';
 import { WorkspaceDAL } from './dal';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 
 export const create = authorized
   .route({
@@ -29,6 +29,7 @@ export const create = authorized
   .output(WorkspaceSummarySchema)
   .handler(async ({ input, context }) => {
     const workspace = await WorkspaceDAL.create(input, context.user.id);
+    revalidateTag(`workspaces:${context.user.id}`, 'max');
     return workspace;
   });
 
@@ -79,6 +80,7 @@ export const update = authorized
     if (result.count === 0) {
       throw errors.NOT_FOUND({ message: 'Workspace not found' });
     }
+    revalidateTag(`workspaces:${context.user.id}`, 'max');
   });
 
 export const remove = authorized
@@ -96,6 +98,7 @@ export const remove = authorized
       throw errors.NOT_FOUND({ message: 'Workspace not found' });
     }
 
+    revalidateTag(`workspaces:${context.user.id}`, 'max');
     revalidatePath('/dashboard/workspace');
   });
 

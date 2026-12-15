@@ -1,17 +1,30 @@
 import 'server-only';
 
+import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { LessonConfigDTO, LessonOrderDTO } from './dto';
 
+const lessonSelect = {
+  id: true,
+  title: true,
+  content: true,
+  thumbnail: true,
+  video: true,
+  position: true,
+};
+
+async function cachedFindById(id: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(`lesson:${id}`);
+
+  return prisma.lesson.findUnique({
+    where: { id },
+    select: lessonSelect,
+  });
+}
+
 export class LessonDAL {
-  private static readonly select = {
-    id: true,
-    title: true,
-    content: true,
-    thumbnail: true,
-    video: true,
-    position: true,
-  };
 
   static async create(title: string, chapterId: string) {
     return prisma.$transaction(async (tx) => {
@@ -51,12 +64,7 @@ export class LessonDAL {
   }
 
   static async findById(id: string) {
-    const lesson = await prisma.lesson.findUnique({
-      where: { id },
-      select: this.select,
-    });
-
-    return lesson;
+    return cachedFindById(id);
   }
 
   static async updateTitle(id: string, title: string) {

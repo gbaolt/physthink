@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { getPagination } from '../utils';
 import type {
@@ -12,21 +13,56 @@ import { Prisma } from '@/generated/prisma/client';
 
 type WorkspaceSort = 'newest' | 'oldest' | 'recent';
 
-export class WorkspaceDAL {
-  private static getSortCriteria(
-    sort?: WorkspaceSort
-  ): Prisma.WorkspaceOrderByWithRelationInput {
-    switch (sort) {
-      case 'newest':
-        return { createdAt: 'desc' };
-      case 'oldest':
-        return { createdAt: 'asc' };
-      case 'recent':
-        return { updatedAt: 'desc' };
-      default:
-        return { updatedAt: 'desc' };
-    }
+function getSortCriteria(
+  sort?: WorkspaceSort
+): Prisma.WorkspaceOrderByWithRelationInput {
+  switch (sort) {
+    case 'newest':
+      return { createdAt: 'desc' };
+    case 'oldest':
+      return { createdAt: 'asc' };
+    case 'recent':
+      return { updatedAt: 'desc' };
+    default:
+      return { updatedAt: 'desc' };
   }
+}
+
+async function cachedFindMany(userId: string, params: QueryParams) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(`workspaces:${userId}`);
+
+  const { page, pageSize, query, sort } = params;
+  const { offset, limit } = getPagination({ page, pageSize });
+
+  const where: Prisma.WorkspaceWhereInput = {
+    userId,
+    ...(query
+      ? { title: { contains: query, mode: 'insensitive' as const } }
+      : {}),
+  };
+
+  const [workspaces, totalWorkspaces] = await Promise.all([
+    prisma.workspace.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: getSortCriteria(sort as WorkspaceSort),
+      skip: offset,
+      take: limit,
+    }),
+    prisma.workspace.count({ where }),
+  ]);
+
+  return { workspaces, totalWorkspaces };
+}
+
+export class WorkspaceDAL {
 
   static async create(data: CreateWorkspaceDTO, userId: string) {
     return prisma.workspace.create({
@@ -44,33 +80,7 @@ export class WorkspaceDAL {
   }
 
   static async findMany(userId: string, params: QueryParams) {
-    const { page, pageSize, query, sort } = params;
-    const { offset, limit } = getPagination({ page, pageSize });
-
-    const where: Prisma.WorkspaceWhereInput = {
-      userId,
-      ...(query
-        ? { title: { contains: query, mode: 'insensitive' as const } }
-        : {}),
-    };
-
-    const [workspaces, totalWorkspaces] = await Promise.all([
-      prisma.workspace.findMany({
-        where,
-        select: {
-          id: true,
-          title: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-        orderBy: this.getSortCriteria(sort as WorkspaceSort),
-        skip: offset,
-        take: limit,
-      }),
-      prisma.workspace.count({ where }),
-    ]);
-
-    return { workspaces, totalWorkspaces };
+    return cachedFindMany(userId, params);
   }
 
   static async findById(id: string, userId: string) {

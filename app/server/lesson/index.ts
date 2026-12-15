@@ -88,6 +88,7 @@ export const updateLessonTitle = admin
     await LessonDAL.updateTitle(id, title);
 
     revalidateTag(`course:${courseId}`, 'max');
+    revalidateTag(`lesson:${id}`, 'max');
     revalidatePath(`/admin/courses/${courseId}/edit`);
     revalidatePath(`/courses/${courseSlug}`);
     revalidatePath(`/dashboard/course/${courseSlug}`);
@@ -107,6 +108,7 @@ export const deleteLesson = admin
     await LessonDAL.delete(id, chapterId);
 
     revalidateTag(`course:${courseId}`, 'max');
+    revalidateTag(`lesson:${id}`, 'max');
     revalidatePath(`/admin/courses/${courseId}/edit`);
     revalidatePath(`/courses/${courseSlug}`);
     revalidatePath(`/dashboard/course/${courseSlug}`);
@@ -127,6 +129,9 @@ export const reorderLesson = admin
 
     revalidateTag(`course:${courseId}`, 'max');
     revalidateTag(`chapter:${chapterId}`, 'max');
+    for (const lesson of lessons) {
+      revalidateTag(`lesson:${lesson.id}`, 'max');
+    }
     revalidatePath(`/admin/courses/${courseId}/edit`);
     revalidatePath(`/courses/${courseSlug}`);
   });
