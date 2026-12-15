@@ -84,7 +84,7 @@ export const auth = betterAuth({
     emailOTP({
       async sendVerificationOTP({ email, otp }) {
         await resend.emails.send({
-          from: 'PhysThink <physthink@dev4room.pro>',
+          from: `PhysThink <${process.env.RESEND_EMAIL}>`,
           to: [email],
           subject: 'PhysThink - Email Verification',
           html: `<p>Your OTP code is: <strong>${otp}</strong></p>`,
