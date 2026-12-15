@@ -14,9 +14,7 @@ export async function WorkspaceList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
   const session = await requireSession();
-  const rawParams = await searchParams;
-  const input = parseSearchQueryParams(rawParams, 12);
-  const { page, pageSize } = rawParams;
+  const input = parseSearchQueryParams(await searchParams, 12);
 
   const result = await queryFetch({
     promise: WorkspaceDAL.findMany(session.user.id, input),
@@ -44,8 +42,8 @@ export async function WorkspaceList({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalWorkspaces}
         className="py-10"
       />

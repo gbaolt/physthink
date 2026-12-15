@@ -1,4 +1,4 @@
-import { queryPublicCourses } from '@/app/server/course/queries';
+import { CourseDAL } from '@/app/server/course/dal';
 import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireSession } from '@/lib/session';
 import { DataRenderer } from '@/components/data-renderer';
@@ -10,18 +10,14 @@ import { EmptyCourseList } from '@/modules/home/courses/layout/empty';
 export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const rawParams = await searchParams;
-  const input = parseSearchQueryParams(rawParams, 10);
-  const { page, pageSize } = rawParams;
-
-  const userId =
-    input.filter === 'unregistered' ? (await requireSession()).user.id : null;
+  const input = parseSearchQueryParams(await searchParams, 10);
+  const publicCourseInput =
+    input.filter === 'unregistered'
+      ? { ...input, userId: (await requireSession()).user.id }
+      : input;
 
   const result = await queryFetch({
-    promise: queryPublicCourses(input, async () => {
-      if (!userId) throw new Error('Unauthorized');
-      return userId;
-    }),
+    promise: CourseDAL.publicFindMany(publicCourseInput),
     fallbackMessage: 'Failed to get courses',
   });
 
@@ -45,8 +41,8 @@ export async function CourseList({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalCourses}
         className="py-10"
       />

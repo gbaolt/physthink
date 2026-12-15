@@ -1,4 +1,5 @@
 import 'server-only';
+import type z from 'zod';
 import { QueryParamsSchema } from '@/lib/validations';
 
 export interface PaginationParams {
@@ -12,6 +13,7 @@ export interface PaginationResult {
 }
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
+export type ParsedQueryParams = z.output<typeof QueryParamsSchema>;
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -20,22 +22,17 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 export function parseSearchQueryParams(
   params: RawSearchParams,
   defaultPageSize = 10
-): QueryParams {
-  const parsed = QueryParamsSchema.safeParse({
-    page: firstParam(params.page) || 1,
-    pageSize: firstParam(params.pageSize) || defaultPageSize,
-    query: firstParam(params.query),
-    filter: firstParam(params.filter),
-    sort: firstParam(params.sort),
-  });
-
-  if (parsed.success) {
-    return parsed.data;
-  }
+): ParsedQueryParams {
+  const pageResult = QueryParamsSchema.shape.page.safeParse(
+    firstParam(params.page) || 1
+  );
+  const pageSizeResult = QueryParamsSchema.shape.pageSize.safeParse(
+    firstParam(params.pageSize) || defaultPageSize
+  );
 
   return {
-    page: 1,
-    pageSize: defaultPageSize,
+    page: pageResult.success ? pageResult.data : 1,
+    pageSize: pageSizeResult.success ? pageSizeResult.data : defaultPageSize,
     query: firstParam(params.query),
     filter: firstParam(params.filter),
     sort: firstParam(params.sort),

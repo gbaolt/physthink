@@ -1,6 +1,5 @@
 import z from 'zod';
 import { CourseDAL } from './dal';
-import { queryPublicCourses } from './queries';
 import { prisma } from '@/lib/prisma';
 import { admin, adminRead } from '@/app/middleware/admin';
 import { authorized, getContextSession } from '@/app/middleware/auth';
@@ -83,11 +82,13 @@ export const listPublicCourses = base
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)
   .handler(async ({ input, context, errors }) => {
-    return queryPublicCourses(input, async () => {
+    if (input.filter === 'unregistered') {
       const session = await getContextSession(context);
       if (!session?.user) throw errors.UNAUTHORIZED();
-      return session.user.id;
-    });
+      return CourseDAL.publicFindMany({ ...input, userId: session.user.id });
+    }
+
+    return CourseDAL.publicFindMany(input);
   });
 
 export const getCourse = adminRead

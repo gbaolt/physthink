@@ -64,9 +64,7 @@ export async function EnrolledCourses({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
   const session = await requireSession();
-  const rawParams = await searchParams;
-  const input = parseSearchQueryParams(rawParams, 6);
-  const { page, pageSize } = rawParams;
+  const input = parseSearchQueryParams(await searchParams, 6);
 
   const enrolledResult = await queryFetch({
     promise: CourseDAL.listEnrolled(session.user.id, input),
@@ -102,8 +100,8 @@ export async function EnrolledCourses({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalCourses}
         className="pt-6"
       />

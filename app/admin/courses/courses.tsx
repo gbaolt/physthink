@@ -12,9 +12,7 @@ export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
   await requireAdminSession();
-  const rawParams = await searchParams;
-  const input = parseSearchQueryParams(rawParams, 6);
-  const { page, pageSize } = rawParams;
+  const input = parseSearchQueryParams(await searchParams, 6);
 
   const result = await queryFetch({
     promise: CourseDAL.findMany(input),
@@ -41,8 +39,8 @@ export async function CourseList({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalCourses}
         className="py-10"
       />
