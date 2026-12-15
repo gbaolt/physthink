@@ -10,7 +10,7 @@ export function Providers(props: { children: React.ReactNode }) {
 
   return (
     <ProgressProvider
-      color="var(--foreground)"
+      color="var(--primary)"
       height="2px"
       delay={300}
       options={{ showSpinner: false }}
