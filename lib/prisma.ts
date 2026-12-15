@@ -1,25 +1,20 @@
 import { PrismaClient } from '@/generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
 
-const globalForPrisma = global as unknown as {
+const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
-  pgPool?: pg.Pool;
 };
 
-const pool =
-  globalForPrisma.pgPool ??
-  new pg.Pool({
+function createPrismaClient() {
+  const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL,
     max: 10,
     idleTimeoutMillis: 60_000,
     keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
 
-globalForPrisma.pgPool = pool;
+  return new PrismaClient({ adapter });
+}
 
-const adapter = new PrismaPg(pool);
-
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
-
-globalForPrisma.prisma = prisma;
+export const prisma = (globalForPrisma.prisma ??= createPrismaClient());

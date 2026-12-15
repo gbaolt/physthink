@@ -22,3 +22,15 @@ export function getPagination(
     limit: pageSize,
   };
 }
+
+export async function resolveTotalCount(
+  pageLength: number,
+  { offset, limit }: PaginationResult,
+  count: () => Promise<number>
+): Promise<number> {
+  if (offset >= 0 && pageLength < limit && (offset === 0 || pageLength > 0)) {
+    return offset + pageLength;
+  }
+
+  return count();
+}

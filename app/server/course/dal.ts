@@ -3,7 +3,7 @@ import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { Course, UpdateCourseDTO } from './dto';
-import { getPagination } from '../utils';
+import { getPagination, resolveTotalCount } from '../utils';
 import { Prisma } from '@/generated/prisma/client';
 
 type CourseSort = 'newest' | 'oldest' | 'popular';
@@ -176,10 +176,11 @@ async function cachedFindMany(params: QueryParams) {
     skip: offset,
     take: limit,
   });
-  const totalCourses =
-    offset === 0 && courses.length < limit
-      ? courses.length
-      : await prisma.course.count({ where });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }
@@ -224,10 +225,11 @@ async function cachedPublicFindMany(params: QueryParams & { userId?: string }) {
     skip: offset,
     take: limit,
   });
-  const totalCourses =
-    offset === 0 && courses.length < limit
-      ? courses.length
-      : await prisma.course.count({ where });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }
@@ -357,10 +359,11 @@ async function cachedListEnrolled(userId: string, params: QueryParams) {
     skip: offset,
     take: limit,
   });
-  const totalCourses =
-    offset === 0 && courses.length < limit
-      ? courses.length
-      : await prisma.course.count({ where });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }

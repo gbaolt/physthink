@@ -2,7 +2,7 @@ import 'server-only';
 
 import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { getPagination } from '../utils';
+import { getPagination, resolveTotalCount } from '../utils';
 import type {
   CreateWorkspaceDTO,
   UpdateWorkspaceDTO,
@@ -55,10 +55,11 @@ async function cachedFindMany(userId: string, params: QueryParams) {
     skip: offset,
     take: limit,
   });
-  const totalWorkspaces =
-    offset === 0 && workspaces.length < limit
-      ? workspaces.length
-      : await prisma.workspace.count({ where });
+  const totalWorkspaces = await resolveTotalCount(
+    workspaces.length,
+    { offset, limit },
+    () => prisma.workspace.count({ where })
+  );
 
   return { workspaces, totalWorkspaces };
 }
