@@ -69,6 +69,7 @@ export const VerifyForm = ({ formId, onStateChange }: VerifyFormProps) => {
             });
             form.reset();
             router.push(callbackUrl as Route);
+            router.refresh();
           },
           onError: (err: SignInError) => {
             setError(err.error?.message || 'Login failed. Please try again.');

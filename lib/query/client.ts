@@ -12,7 +12,7 @@ export function createQueryClient() {
           const [json, meta] = serializer.serialize(queryKey);
           return JSON.stringify({ json, meta });
         },
-        staleTime: 60 * 1000, // > 0 to prevent immediate refetching on mount
+        staleTime: 300 * 1000, // > 0 to prevent immediate refetching on mount
       },
       dehydrate: {
         shouldDehydrateQuery: (query) =>

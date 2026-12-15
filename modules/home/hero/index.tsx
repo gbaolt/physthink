@@ -38,6 +38,7 @@ export function HeroSection() {
             'fade-in slide-in-from-bottom-10 animate-in fill-mode-backwards transition-all delay-500 duration-500 ease-out'
           )}
           href="/courses"
+          prefetch={false}
         >
           <div className="bg-card rounded-xs border px-1.5 py-0.5 shadow-sm">
             <p className="font-mono text-xs">NOW</p>
@@ -75,7 +76,7 @@ export function HeroSection() {
             <PhoneCallIcon data-icon="inline-start" /> Book a Call
           </Button>
           <Button asChild>
-            <Link href="/dashboard">
+            <Link href="/dashboard" prefetch={false}>
               Get started <ArrowRightIcon data-icon="inline-end" />
             </Link>
           </Button>

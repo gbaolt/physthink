@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
     optimizeCss: true,
     staleTimes: {
-      dynamic: 300,
-      static: 3600,
+      dynamic: 60,
+      static: 300,
     },
   },
   images: {
@@ -42,30 +42,34 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-
   async headers() {
+    const noStoreHeaders = [
+      {
+        key: 'Cache-Control',
+        value: 'private, no-store, no-cache, must-revalidate',
+      },
+    ];
+
     return [
       {
-        source: '/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            // max-age=0: check with server every time (browser)
-            // s-maxage=3600: cache for 1 hour at the Vercel Edge Network (CDN)
-            // stale-while-revalidate: serve old content while background updating
-            value:
-              'public, max-age=0, s-maxage=3600, stale-while-revalidate=59',
-          },
-        ],
+        source: '/api/auth/:path*',
+        headers: noStoreHeaders,
       },
       {
-        source: '/api/auth/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'private, no-store, no-cache, must-revalidate',
-          },
-        ],
+        source: '/login/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/courses/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/dashboard/:path*',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/admin/:path*',
+        headers: noStoreHeaders,
       },
     ];
   },

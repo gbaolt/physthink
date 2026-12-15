@@ -26,7 +26,7 @@ export function Header() {
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-5">
             <Brand size={20} className="p-1.5" />
-            <DesktopNav />
+            <DesktopNav isAuthenticated={Boolean(user)} />
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />

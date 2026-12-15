@@ -29,7 +29,9 @@ export function Navbar() {
               className="hover:bg-muted rounded-md px-2 py-1.5"
               asChild
             >
-              <Link href="/dashboard">Dashboard</Link>
+              <Link href="/dashboard" prefetch={user ? undefined : false}>
+                Dashboard
+              </Link>
             </NavigationMenuItem>
           </div>
           <div className="flex items-center gap-3">
