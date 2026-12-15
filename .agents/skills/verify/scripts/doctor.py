@@ -49,22 +49,19 @@ def main() -> int:
     missing_env = [k for k in required_env if not env.get(k)]
     checks["env"] = len(missing_env) == 0
     if missing_env:
-        errors.append(f"missing .env keys: {', '.join(missing_env)}")
+        errors.append(f"missing env keys: {', '.join(missing_env)}")
 
     checks["port_free"] = is_port_free(args.port)
     if not checks["port_free"]:
         errors.append(f"port {args.port} is already in use")
 
-    fixtures = None
+    fixtures_ready = False
     if checks["bun"] and checks["env"]:
         try:
             fixtures = discover_fixtures()
-            missing_fixtures = [
-                k
-                for k in ("userId", "courseId", "courseSlug", "lessonId", "workspaceId")
-                if not fixtures.get(k)
-            ]
+            missing_fixtures = fixtures.missing_fields(require_enrollment=True)
             checks["db_fixtures"] = len(missing_fixtures) == 0
+            fixtures_ready = checks["db_fixtures"]
             if missing_fixtures:
                 errors.append(f"missing DB fixtures: {', '.join(missing_fixtures)}")
         except Exception as exc:
@@ -74,14 +71,17 @@ def main() -> int:
         checks["db_fixtures"] = False
 
     ok = all(checks.values())
-    out = {
-        "ok": ok,
-        "port": args.port,
-        "checks": checks,
-        "fixtures_ready": bool(fixtures and checks["db_fixtures"]),
-        "error": "; ".join(errors) if errors else None,
-    }
-    print(json.dumps(out))
+    print(
+        json.dumps(
+            {
+                "ok": ok,
+                "port": args.port,
+                "checks": checks,
+                "fixtures_ready": fixtures_ready,
+                "error": "; ".join(errors) if errors else None,
+            }
+        )
+    )
     return 0 if ok else 1
 
 

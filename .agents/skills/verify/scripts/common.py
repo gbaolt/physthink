@@ -8,31 +8,74 @@ import hashlib
 import hmac
 import json
 import os
+import signal
 import socket
 import subprocess
 import tempfile
+import time
 import urllib.parse
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 STATE_DIR = Path(tempfile.gettempdir()) / "physthink-verify"
-STATE_FILE = STATE_DIR / "state.json"
-LOG_FILE = STATE_DIR / "server.log"
 DEFAULT_PORT = 3101
 
 
-def load_env(root: Path = REPO_ROOT) -> dict[str, str]:
-    env: dict[str, str] = {}
-    env_path = root / ".env"
-    if not env_path.exists():
-        return env
-    for raw in env_path.read_text(encoding="utf-8").splitlines():
+@dataclass(frozen=True)
+class Fixtures:
+    user_id: str | None
+    enrollments: int
+    course_id: str | None
+    course_slug: str | None
+    lesson_id: str | None
+    workspace_id: str | None
+
+    def missing_fields(self, require_enrollment: bool = True) -> list[str]:
+        missing: list[str] = []
+        if not self.user_id:
+            missing.append("userId")
+        if require_enrollment and self.enrollments <= 0:
+            missing.append("enrollments")
+        if not self.course_id:
+            missing.append("courseId")
+        if not self.course_slug:
+            missing.append("courseSlug")
+        if not self.lesson_id:
+            missing.append("lessonId")
+        if not self.workspace_id:
+            missing.append("workspaceId")
+        return missing
+
+
+def state_path(port: int) -> Path:
+    return STATE_DIR / f"state-{port}.json"
+
+
+def log_path(port: int) -> Path:
+    return STATE_DIR / f"server-{port}.log"
+
+
+def _parse_env_file(path: Path) -> dict[str, str]:
+    parsed: dict[str, str] = {}
+    if not path.exists():
+        return parsed
+    for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, val = line.split("=", 1)
-        env[key.strip()] = val.strip().strip('"').strip("'")
+        parsed[key.strip()] = val.strip().strip('"').strip("'")
+    return parsed
+
+
+def load_env(root: Path = REPO_ROOT) -> dict[str, str]:
+    env = _parse_env_file(root / ".env")
+    env.update(_parse_env_file(root / ".env.local"))
+    for key, val in os.environ.items():
+        if val:
+            env[key] = val
     return env
 
 
@@ -42,6 +85,15 @@ def is_port_free(port: int, host: str = "127.0.0.1") -> bool:
         return sock.connect_ex((host, port)) != 0
 
 
+def wait_for_port_free(port: int, timeout: float = 5.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if is_port_free(port):
+            return True
+        time.sleep(0.1)
+    return is_port_free(port)
+
+
 def make_signed_session_cookie(token: str, secret: str) -> str:
     sig = base64.b64encode(
         hmac.new(secret.encode("utf-8"), token.encode("utf-8"), hashlib.sha256).digest()
@@ -49,85 +101,105 @@ def make_signed_session_cookie(token: str, secret: str) -> str:
     return urllib.parse.quote(f"{token}.{sig}", safe="")
 
 
-def run_bun_json(js_code: str, root: Path = REPO_ROOT, timeout: int = 30) -> Any:
+def run_pg_json(body_js: str, payload: Any = None, root: Path = REPO_ROOT, timeout: int = 30) -> Any:
+    wrapper = (
+        "import pg from 'pg';\n"
+        "const raw = await new Response(Bun.stdin.stream()).text();\n"
+        "const payload = raw.trim() ? JSON.parse(raw) : null;\n"
+        "const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });\n"
+        "try {\n"
+        f"{body_js}\n"
+        "} finally {\n"
+        "  await pool.end();\n"
+        "}\n"
+    )
     proc = subprocess.run(
-        ["bun", "-e", js_code],
+        ["bun", "-e", wrapper],
         cwd=str(root),
+        input=json.dumps(payload) if payload is not None else "",
         capture_output=True,
         text=True,
         timeout=timeout,
     )
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout).strip()
-        raise RuntimeError(f"bun query failed (rc={proc.returncode}): {err[:400]}")
+        raise RuntimeError(f"bun pg query failed (rc={proc.returncode}): {err[:400]}")
     out = proc.stdout.strip()
     return json.loads(out) if out else None
 
 
-def read_state() -> dict[str, Any]:
-    if not STATE_FILE.exists():
-        return {"pids": [], "session_ids": []}
+def read_port_state(port: int) -> dict[str, Any]:
+    path = state_path(port)
+    if not path.exists():
+        return {"port": port, "pid": None, "session_id": None}
     try:
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "port": int(data.get("port", port)),
+            "pid": data.get("pid"),
+            "session_id": data.get("session_id"),
+        }
     except Exception:
-        return {"pids": [], "session_ids": []}
+        return {"port": port, "pid": None, "session_id": None}
 
 
-def write_state(state: dict[str, Any]) -> None:
+def write_port_state(port: int, pid: int | None, session_id: str | None) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
-
-
-def register_pid(pid: int) -> None:
-    state = read_state()
-    if pid not in state["pids"]:
-        state["pids"].append(pid)
-    write_state(state)
-
-
-def unregister_pid(pid: int) -> None:
-    state = read_state()
-    state["pids"] = [p for p in state["pids"] if p != pid]
-    write_state(state)
-
-
-def register_session_id(session_id: str) -> None:
-    state = read_state()
-    if session_id not in state["session_ids"]:
-        state["session_ids"].append(session_id)
-    write_state(state)
-
-
-def unregister_session_id(session_id: str) -> None:
-    state = read_state()
-    state["session_ids"] = [s for s in state["session_ids"] if s != session_id]
-    write_state(state)
+    path = state_path(port)
+    if pid is None and session_id is None:
+        if path.exists():
+            path.unlink()
+        return
+    path.write_text(
+        json.dumps({"port": port, "pid": pid, "session_id": session_id}, indent=2),
+        encoding="utf-8",
+    )
 
 
 def stop_pid(pid: int) -> bool:
     if pid <= 0:
-        return False
+        return True
     if os.name == "nt":
         res = subprocess.run(
             ["taskkill", "/PID", str(pid), "/T", "/F"],
             capture_output=True,
             text=True,
         )
-        return res.returncode == 0
+        # Return code 128 on Windows means process was already gone.
+        return res.returncode in (0, 128)
     try:
-        os.kill(pid, 15)
-        return True
+        os.killpg(os.getpgid(pid), signal.SIGTERM)
     except ProcessLookupError:
-        return False
+        return True
+    except PermissionError:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return True
+
+    deadline = time.time() + 5.0
+    while time.time() < deadline:
+        try:
+            os.kill(pid, 0)
+            time.sleep(0.1)
+        except ProcessLookupError:
+            return True
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return True
+    return True
 
 
-def discover_fixtures(root: Path = REPO_ROOT) -> dict[str, Any]:
-    js = r"""
-import pg from 'pg';
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-try {
+def discover_fixtures(root: Path = REPO_ROOT) -> Fixtures:
+    body = r"""
   const userRes = await pool.query(`
-    SELECT u.id, u.role,
+    SELECT u.id,
       (SELECT count(*)::int FROM enrollment e WHERE e."userId" = u.id) AS enrollments,
       (SELECT count(*)::int FROM workspace w WHERE w."userId" = u.id) AS workspaces
     FROM "user" u
@@ -150,27 +222,13 @@ try {
     FROM course c
     WHERE c.status = 'Published'
       AND EXISTS (SELECT 1 FROM chapter ch JOIN lesson l ON l."chapterId" = ch.id WHERE ch."courseId" = c.id)
-      AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM enrollment e WHERE e."courseId" = c.id AND e."userId" = $1))
-    ORDER BY c."createdAt" DESC
+    ORDER BY (CASE WHEN $1::text IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM enrollment e WHERE e."courseId" = c.id AND e."userId" = $1)
+              THEN 0 ELSE 1 END),
+             c."createdAt" DESC
     LIMIT 1
   `, [user?.id ?? null]);
-
-  let course = courseRes.rows[0] ?? null;
-  if (!course) {
-    const fallbackCourse = await pool.query(`
-      SELECT c.id, c.slug,
-        (SELECT l.id FROM lesson l
-         JOIN chapter ch ON ch.id = l."chapterId"
-         WHERE ch."courseId" = c.id
-         ORDER BY ch.position ASC, l.position ASC
-         LIMIT 1) AS lesson_id
-      FROM course c
-      WHERE c.status = 'Published'
-      ORDER BY c."createdAt" DESC
-      LIMIT 1
-    `);
-    course = fallbackCourse.rows[0] ?? null;
-  }
+  const course = courseRes.rows[0] ?? null;
 
   let workspace = null;
   if (user) {
@@ -188,52 +246,43 @@ try {
 
   console.log(JSON.stringify({
     userId: user?.id ?? null,
+    enrollments: user?.enrollments ?? 0,
     courseId: course?.id ?? null,
     courseSlug: course?.slug ?? null,
     lessonId: course?.lesson_id ?? null,
     workspaceId: workspace?.id ?? null,
   }));
-} finally {
-  await pool.end();
-}
 """
-    return run_bun_json(js, root=root)
+    raw = run_pg_json(body, root=root) or {}
+    return Fixtures(
+        user_id=raw.get("userId"),
+        enrollments=int(raw.get("enrollments") or 0),
+        course_id=raw.get("courseId"),
+        course_slug=raw.get("courseSlug"),
+        lesson_id=raw.get("lessonId"),
+        workspace_id=raw.get("workspaceId"),
+    )
 
 
 def create_temp_session(session_id: str, token: str, user_id: str, root: Path = REPO_ROOT) -> None:
-    payload = json.dumps({"id": session_id, "token": token, "userId": user_id})
-    js = f"""
-import pg from 'pg';
-const p = {payload};
-const pool = new pg.Pool({{ connectionString: process.env.DATABASE_URL }});
-try {{
-  await pool.query('DELETE FROM "session" WHERE id = $1', [p.id]);
+    body = r"""
+  await pool.query('DELETE FROM "session" WHERE id = $1', [payload.id]);
   await pool.query(
-    'INSERT INTO "session" (id, "expiresAt", token, "createdAt", "updatedAt", "userId") VALUES ($1, NOW() + interval \\'1 hour\\', $2, NOW(), NOW(), $3)',
-    [p.id, p.token, p.userId]
+    `INSERT INTO "session" (id, "expiresAt", token, "createdAt", "updatedAt", "userId")
+     VALUES ($1, NOW() + interval '1 hour', $2, NOW(), NOW(), $3)`,
+    [payload.id, payload.token, payload.userId]
   );
-  console.log(JSON.stringify({{ ok: true }}));
-}} finally {{
-  await pool.end();
-}}
+  console.log(JSON.stringify({ ok: true }));
 """
-    run_bun_json(js, root=root)
+    run_pg_json(body, payload={"id": session_id, "token": token, "userId": user_id}, root=root)
 
 
 def delete_temp_sessions(session_ids: list[str], root: Path = REPO_ROOT) -> int:
     if not session_ids:
         return 0
-    payload = json.dumps(session_ids)
-    js = f"""
-import pg from 'pg';
-const ids = {payload};
-const pool = new pg.Pool({{ connectionString: process.env.DATABASE_URL }});
-try {{
-  const res = await pool.query('DELETE FROM "session" WHERE id = ANY($1::text[])', [ids]);
-  console.log(JSON.stringify({{ deleted: res.rowCount ?? 0 }}));
-}} finally {{
-  await pool.end();
-}}
+    body = r"""
+  const res = await pool.query('DELETE FROM "session" WHERE id = ANY($1::text[])', [payload]);
+  console.log(JSON.stringify({ deleted: res.rowCount ?? 0 }));
 """
-    res = run_bun_json(js, root=root)
+    res = run_pg_json(body, payload=session_ids, root=root)
     return int((res or {}).get("deleted", 0))

@@ -13,7 +13,7 @@ Run against the production build (`bun run build` must exist before running). Sc
 
 - Doctor: `python .agents/skills/verify/scripts/doctor.py`
 - Drive: `python .agents/skills/verify/scripts/drive.py --feature <name> --runs 5 --screenshots <dir>`
-- Cleanup: `python .agents/skills/verify/scripts/cleanup.py`
+- Cleanup: `python .agents/skills/verify/scripts/cleanup.py` (pass `--port <n>` to target one port)
 
 ## Mapped features
 
