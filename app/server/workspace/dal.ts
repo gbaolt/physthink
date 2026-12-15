@@ -2,7 +2,7 @@ import 'server-only';
 
 import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { getPagination } from '../utils';
+import { getPagination, resolveTotalCount } from '../utils';
 import type {
   CreateWorkspaceDTO,
   UpdateWorkspaceDTO,
@@ -43,21 +43,23 @@ async function cachedFindMany(userId: string, params: QueryParams) {
       : {}),
   };
 
-  const [workspaces, totalWorkspaces] = await Promise.all([
-    prisma.workspace.findMany({
-      where,
-      select: {
-        id: true,
-        title: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: getSortCriteria(sort as WorkspaceSort),
-      skip: offset,
-      take: limit,
-    }),
-    prisma.workspace.count({ where }),
-  ]);
+  const workspaces = await prisma.workspace.findMany({
+    where,
+    select: {
+      id: true,
+      title: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+    orderBy: getSortCriteria(sort as WorkspaceSort),
+    skip: offset,
+    take: limit,
+  });
+  const totalWorkspaces = await resolveTotalCount(
+    workspaces.length,
+    { offset, limit },
+    () => prisma.workspace.count({ where })
+  );
 
   return { workspaces, totalWorkspaces };
 }
@@ -85,6 +87,7 @@ export class WorkspaceDAL {
 
   static async findById(id: string, userId: string) {
     return prisma.workspace.findFirst({
+      relationLoadStrategy: 'join',
       where: { id, userId },
       select: {
         id: true,

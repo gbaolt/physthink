@@ -3,7 +3,7 @@ import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { Course, UpdateCourseDTO } from './dto';
-import { getPagination } from '../utils';
+import { getPagination, resolveTotalCount } from '../utils';
 import { Prisma } from '@/generated/prisma/client';
 
 type CourseSort = 'newest' | 'oldest' | 'popular';
@@ -41,12 +41,7 @@ export class CourseDAL {
   }
 
   static async findSlug(id: string) {
-    const course = await prisma.course.findUnique({
-      where: { id },
-      select: { slug: true },
-    });
-
-    return course;
+    return cachedFindSlug(id);
   }
 
   static async update(id: string, data: UpdateCourseDTO) {
@@ -174,16 +169,18 @@ async function cachedFindMany(params: QueryParams) {
     ];
   }
 
-  const [courses, totalCourses] = await Promise.all([
-    prisma.course.findMany({
-      where,
-      orderBy: getSortCriteria(sort as CourseSort),
-      select: { ...courseSelect, status: true },
-      skip: offset,
-      take: limit,
-    }),
-    prisma.course.count({ where }),
-  ]);
+  const courses = await prisma.course.findMany({
+    where,
+    orderBy: getSortCriteria(sort as CourseSort),
+    select: { ...courseSelect, status: true },
+    skip: offset,
+    take: limit,
+  });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }
@@ -221,16 +218,18 @@ async function cachedPublicFindMany(params: QueryParams & { userId?: string }) {
     ];
   }
 
-  const [courses, totalCourses] = await Promise.all([
-    prisma.course.findMany({
-      where,
-      orderBy: getSortCriteria(sort as CourseSort),
-      select: { ...courseSelect, category: true },
-      skip: offset,
-      take: limit,
-    }),
-    prisma.course.count({ where }),
-  ]);
+  const courses = await prisma.course.findMany({
+    where,
+    orderBy: getSortCriteria(sort as CourseSort),
+    select: { ...courseSelect, category: true },
+    skip: offset,
+    take: limit,
+  });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }
@@ -241,6 +240,7 @@ async function cachedFindById(id: string) {
   cacheTag('courses', `course:${id}`);
 
   const course = await prisma.course.findUnique({
+    relationLoadStrategy: 'join',
     where: { id },
     select: {
       ...courseSelect,
@@ -270,6 +270,7 @@ async function cachedFindBySlug(slug: string) {
   cacheTag('courses');
 
   const course = await prisma.course.findUnique({
+    relationLoadStrategy: 'join',
     where: { slug },
     select: {
       ...courseSelect,
@@ -293,6 +294,17 @@ async function cachedFindBySlug(slug: string) {
   cacheTag(`course:${course.id}`);
 
   return course;
+}
+
+async function cachedFindSlug(id: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses', `course:${id}`);
+
+  return prisma.course.findUnique({
+    where: { id },
+    select: { slug: true },
+  });
 }
 
 async function cachedIsEnrolled(courseId: string, userId: string) {
@@ -340,16 +352,18 @@ async function cachedListEnrolled(userId: string, params: QueryParams) {
     ];
   }
 
-  const [courses, totalCourses] = await Promise.all([
-    prisma.course.findMany({
-      where,
-      orderBy: getSortCriteria(sort as CourseSort),
-      select: { ...courseSelect, category: true },
-      skip: offset,
-      take: limit,
-    }),
-    prisma.course.count({ where }),
-  ]);
+  const courses = await prisma.course.findMany({
+    where,
+    orderBy: getSortCriteria(sort as CourseSort),
+    select: { ...courseSelect, category: true },
+    skip: offset,
+    take: limit,
+  });
+  const totalCourses = await resolveTotalCount(
+    courses.length,
+    { offset, limit },
+    () => prisma.course.count({ where })
+  );
 
   return { courses, totalCourses };
 }
