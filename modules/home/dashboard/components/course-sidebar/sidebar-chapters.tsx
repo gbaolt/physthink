@@ -1,7 +1,6 @@
 'use client';
 
 import { CoursePreviewDTO } from '@/app/server/course/dto';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Collapsible,
   CollapsibleContent,
@@ -19,9 +18,11 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 export const CourseSidebarChapters = ({
-  course,
+  slug,
+  chapters,
 }: {
-  course: CoursePreviewDTO;
+  slug: string;
+  chapters: CoursePreviewDTO['chapters'];
 }) => {
   const pathname = usePathname();
 
@@ -29,7 +30,7 @@ export const CourseSidebarChapters = ({
     <SidebarContent className="px-4 pt-0 pb-4">
       <SidebarGroup className="p-0">
         <SidebarMenu className="gap-1">
-          {course.chapters.map((chapter, index) => (
+          {chapters.map((chapter, index) => (
             <Collapsible
               key={chapter.id}
               defaultOpen={index === 0}
@@ -58,7 +59,7 @@ export const CourseSidebarChapters = ({
               <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden data-[state=open]:pb-2">
                 <div className="ml-2 flex flex-col gap-2 border-l-2 pr-2 pl-3">
                   {chapter.lessons.map((lesson, lessonIndex) => {
-                    const lessonUrl = `/dashboard/course/${course.slug}/${lesson.id}`;
+                    const lessonUrl = `/dashboard/course/${slug}/${lesson.id}`;
                     const isActive = pathname === lessonUrl;
 
                     return (

@@ -40,7 +40,7 @@ export const CourseSidebar = async ({
     >
       <CourseSidebarHeader course={course} />
       <CourseSidebarProgress course={course} />
-      <CourseSidebarChapters course={course} />
+      <CourseSidebarChapters slug={course.slug} chapters={course.chapters} />
     </Sidebar>
   );
 };
