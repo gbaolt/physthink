@@ -66,19 +66,19 @@ import { Label } from '@/components/ui/label';
 const MAX_SCENE_DATA_SIZE = 2 * 1024 * 1024; // 2MB
 
 export function WorkspaceEditor({ id }: { id: string }) {
-  const [title, setTitle] = useState('');
+  const queryClient = useQueryClient();
+  const queryOptions = orpc.workspace.get.queryOptions({
+    input: { id },
+  });
+  const { data: workspace, isLoading } = useQuery(queryOptions);
+
+  const [title, setTitle] = useState(() => workspace?.title ?? '');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>(
     'idle'
   );
   const hydratedRef = useRef<string | null>(null);
   const saveRef = useRef<(sceneData: unknown) => void>(null);
   useUndoRedo();
-
-  const queryClient = useQueryClient();
-  const queryOptions = orpc.workspace.get.queryOptions({
-    input: { id },
-  });
-  const { data: workspace, isLoading } = useQuery(queryOptions);
 
   const updateMutation = useUpdateWorkspace({
     onMutate: () => setSaveStatus('saving'),

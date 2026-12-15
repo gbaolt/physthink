@@ -6,7 +6,6 @@ import { authorized, getContextSession } from '@/app/middleware/auth';
 import { base } from '@/app/middleware';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CourseSchema, QueryParamsSchema } from '@/lib/validations';
-import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
 import { heavyWriteSecurityMiddleware } from '@/app/middleware/arcjet/heavy-write';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
 import { readSecurityMiddleware } from '@/app/middleware/arcjet/read';
@@ -28,7 +27,6 @@ export const createCourse = admin
     path: '/course/create',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(heavyWriteSecurityMiddleware)
   .input(CourseSchema)
   .handler(async ({ input, context, errors }) => {
@@ -62,7 +60,6 @@ export const listCourses = adminRead
     path: '/course/list',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(QueryParamsSchema)
   .output(CoursesListSchema)
@@ -77,7 +74,6 @@ export const listPublicCourses = base
     path: '/course/list-public',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)
@@ -97,7 +93,6 @@ export const getCourse = adminRead
     path: '/course/get',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(z.object({ id: z.string() }))
   .output(GetCourseSchema)
@@ -115,7 +110,6 @@ export const getCourseSlug = adminRead
     path: '/course/get-slug',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(z.object({ id: z.string() }))
   .output(CourseSlugSchema)
@@ -133,7 +127,6 @@ export const getCourseBySlug = base
     path: '/course/get-by-slug',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(z.object({ slug: z.string() }))
   .output(CoursePreviewSchema)
@@ -151,7 +144,6 @@ export const getEnrollmentStatus = base
     path: '/course/enrollment-status',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(z.object({ courseId: z.string() }))
   .output(CourseEnrollmentStatusSchema)
@@ -170,7 +162,6 @@ export const updateCourse = admin
     path: '/course/update',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateCourseSchema)
   .output(UpdateCourseSchema)
@@ -194,7 +185,6 @@ export const deleteCourse = admin
     path: '/course/delete',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(DeleteCourseSchema)
   .handler(async ({ input, errors }) => {
@@ -229,7 +219,6 @@ export const enroll = authorized
     path: '/course/enroll',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(EnrollCourseSchema)
   .handler(async ({ input, context, errors }) => {
@@ -262,7 +251,6 @@ export const listEnrolled = authorized
     path: '/course/list-enrolled',
     tags: ['course'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)

@@ -1,7 +1,6 @@
 import { admin } from '@/app/middleware/admin';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
-import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
 import {
   CreateChapterSchema,
   UpdateChapterTitleSchema,
@@ -16,7 +15,6 @@ export const createChapter = admin
     path: '/chapter/create',
     tags: ['chapter'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(CreateChapterSchema)
   .handler(async ({ input }) => {
@@ -33,7 +31,6 @@ export const updateChapterTitle = admin
     path: '/chapter/update-title',
     tags: ['chapter'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateChapterTitleSchema)
   .handler(async ({ input }) => {
@@ -53,7 +50,6 @@ export const deleteChapter = admin
     path: '/chapter/delete',
     tags: ['chapter'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(DeleteChapterSchema)
   .handler(async ({ input }) => {
@@ -72,7 +68,6 @@ export const reorderChapter = admin
     path: '/chapter/reorder',
     tags: ['chapter'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(ReorderChapterSchema)
   .handler(async ({ input }) => {
