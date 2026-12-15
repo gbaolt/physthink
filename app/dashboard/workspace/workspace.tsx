@@ -1,5 +1,6 @@
-import { orpc } from '@/lib/orpc';
-import { getQueryClient } from '@/lib/query/hydration';
+import { WorkspaceDAL } from '@/app/server/workspace/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
+import { requireSession } from '@/lib/session';
 import { DataRenderer } from '@/components/data-renderer';
 import { queryFetch } from '@/lib/query/helper';
 import { WorkspaceCard } from '@/modules/home/workspace/components/workspace-card';
@@ -12,21 +13,11 @@ import { NextPagination } from '@/components/ui/next-pagination';
 export async function WorkspaceList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort } = await searchParams;
-
-  const queryClient = getQueryClient();
-
-  const queryOptions = orpc.workspace.list.queryOptions({
-    input: {
-      page: Number(page) || 1,
-      pageSize: Number(pageSize) || 12,
-      query,
-      sort,
-    },
-  });
+  const session = await requireSession();
+  const input = parseSearchQueryParams(await searchParams, 12);
 
   const result = await queryFetch({
-    promise: queryClient.fetchQuery(queryOptions),
+    promise: WorkspaceDAL.findMany(session.user.id, input),
     fallbackMessage: 'Failed to get workspaces',
   });
 
@@ -51,8 +42,8 @@ export async function WorkspaceList({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalWorkspaces}
         className="py-10"
       />

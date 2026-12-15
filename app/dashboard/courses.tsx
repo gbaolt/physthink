@@ -1,6 +1,6 @@
-import { orpc } from '@/lib/orpc';
+import { CourseDAL } from '@/app/server/course/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireSession } from '@/lib/session';
-import { getQueryClient } from '@/lib/query/hydration';
 import { DataRenderer } from '@/components/data-renderer';
 import { queryFetch } from '@/lib/query/helper';
 import CourseCard from '@/modules/home/courses/components/course-card';
@@ -63,21 +63,11 @@ export const WelcomeBanner = async () => {
 export async function EnrolledCourses({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort, filter } = await searchParams;
-  const queryClient = getQueryClient();
+  const session = await requireSession();
+  const input = parseSearchQueryParams(await searchParams, 6);
 
   const enrolledResult = await queryFetch({
-    promise: queryClient.fetchQuery(
-      orpc.course.listEnrolled.queryOptions({
-        input: {
-          page: Number(page) || 1,
-          pageSize: Number(pageSize) || 6,
-          query,
-          sort,
-          filter,
-        },
-      })
-    ),
+    promise: CourseDAL.listEnrolled(session.user.id, input),
     fallbackMessage: 'Failed to fetch enrolled courses',
   });
 
@@ -110,8 +100,8 @@ export async function EnrolledCourses({
         )}
       />
       <NextPagination
-        page={page}
-        pageSize={pageSize}
+        page={input.page}
+        pageSize={input.pageSize}
         totalCount={totalCourses}
         className="pt-6"
       />
@@ -120,14 +110,14 @@ export async function EnrolledCourses({
 }
 
 export async function AvailableCourses() {
-  const queryClient = getQueryClient();
+  const session = await requireSession();
 
   const availableResult = await queryFetch({
-    promise: queryClient.fetchQuery(
-      orpc.course.listPublic.queryOptions({
-        input: { filter: 'unregistered', pageSize: 4 },
-      })
-    ),
+    promise: CourseDAL.publicFindMany({
+      filter: 'unregistered',
+      pageSize: 4,
+      userId: session.user.id,
+    }),
     fallbackMessage: 'Failed to fetch available courses',
   });
 

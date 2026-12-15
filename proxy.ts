@@ -10,9 +10,6 @@ function redirectNoStore(url: URL) {
 }
 
 export async function proxy(request: NextRequest) {
-  const sessionData = await getServerSession();
-  const session = sessionData?.session;
-  const user = sessionData?.user;
   const pathname = request.nextUrl.pathname;
 
   // Protected routes - require authentication
@@ -24,6 +21,14 @@ export async function proxy(request: NextRequest) {
   // Auth routes - redirect to home if already logged in
   const authRoutes = ['/login'];
   const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
+
+  if (!isProtectedRoute && !isAuthRoute) {
+    return NextResponse.next();
+  }
+
+  const sessionData = await getServerSession();
+  const session = sessionData?.session;
+  const user = sessionData?.user;
 
   const adminRoutes = ['/admin'];
   const isAdminRoute = adminRoutes.some((route) => pathname.startsWith(route));
@@ -56,5 +61,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!api|rpc|_next/static|_next/image|favicon.ico).*)'],
 };

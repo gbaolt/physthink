@@ -1,10 +1,9 @@
 import z from 'zod';
 import { CourseDAL } from './dal';
 import { prisma } from '@/lib/prisma';
-import { admin } from '@/app/middleware/admin';
-import { authorized } from '@/app/middleware/auth';
+import { admin, adminRead } from '@/app/middleware/admin';
+import { authorized, getContextSession } from '@/app/middleware/auth';
 import { base } from '@/app/middleware';
-import { auth } from '@/lib/auth';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CourseSchema, QueryParamsSchema } from '@/lib/validations';
 import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
@@ -57,7 +56,7 @@ export const createCourse = admin
     return course;
   });
 
-export const listCourses = admin
+export const listCourses = adminRead
   .route({
     method: 'GET',
     path: '/course/list',
@@ -83,21 +82,16 @@ export const listPublicCourses = base
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)
   .handler(async ({ input, context, errors }) => {
-    let userId: string | undefined;
     if (input.filter === 'unregistered') {
-      const session = await auth.api.getSession({ headers: context.headers });
+      const session = await getContextSession(context);
       if (!session?.user) throw errors.UNAUTHORIZED();
-      userId = session.user.id;
+      return CourseDAL.publicFindMany({ ...input, userId: session.user.id });
     }
 
-    const courses = await CourseDAL.publicFindMany({
-      ...input,
-      ...(userId ? { userId } : {}),
-    });
-    return courses;
+    return CourseDAL.publicFindMany(input);
   });
 
-export const getCourse = admin
+export const getCourse = adminRead
   .route({
     method: 'GET',
     path: '/course/get',
@@ -115,7 +109,7 @@ export const getCourse = admin
     return course;
   });
 
-export const getCourseSlug = admin
+export const getCourseSlug = adminRead
   .route({
     method: 'GET',
     path: '/course/get-slug',
@@ -162,7 +156,7 @@ export const getEnrollmentStatus = base
   .input(z.object({ courseId: z.string() }))
   .output(CourseEnrollmentStatusSchema)
   .handler(async ({ input, context }) => {
-    const session = await auth.api.getSession({ headers: context.headers });
+    const session = await getContextSession(context);
     if (!session?.user) return { isEnrolled: false };
 
     return {

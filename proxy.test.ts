@@ -72,6 +72,16 @@ describe('auth proxy caching and redirects', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('location')).toBeNull();
   });
+
+  it('skips session lookup on public routes like /', async () => {
+    getServerSessionMock.mockClear();
+
+    const req = new NextRequest('https://example.com/');
+    const res = await proxy(req);
+
+    expect(res.status).toBe(200);
+    expect(getServerSessionMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('next.config auth caching safety', () => {
