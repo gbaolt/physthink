@@ -76,7 +76,7 @@ describe('auth proxy caching and redirects', () => {
 
 describe('next.config auth caching safety', () => {
   it('enables bounded client router caching for dynamic routes', () => {
-    expect(nextConfig.experimental?.staleTimes?.dynamic).toBe(60);
+    expect(nextConfig.experimental?.staleTimes?.dynamic).toBe(300);
   });
 
   it('does not apply public or CDN Cache-Control headers globally to all routes', async () => {
@@ -89,24 +89,16 @@ describe('next.config auth caching safety', () => {
     expect(cacheControlHeader).toBeUndefined();
   });
 
-  it('applies private no-store Cache-Control to auth and protected routes', async () => {
+  it('applies private no-store Cache-Control to auth API routes', async () => {
     const headerRules = (await nextConfig.headers?.()) ?? [];
-    const expectedSources = [
-      '/api/auth/:path*',
-      '/login/:path*',
-      '/courses/:path*',
-      '/dashboard/:path*',
-      '/admin/:path*',
-    ];
-
-    for (const source of expectedSources) {
-      const rule = headerRules.find((item) => item.source === source);
-      const cacheControl = rule?.headers.find(
-        (h) => h.key.toLowerCase() === 'cache-control'
-      );
-      expect(cacheControl?.value).toBe(
-        'private, no-store, no-cache, must-revalidate'
-      );
-    }
+    const authApiRule = headerRules.find(
+      (item) => item.source === '/api/auth/:path*'
+    );
+    const cacheControl = authApiRule?.headers.find(
+      (h) => h.key.toLowerCase() === 'cache-control'
+    );
+    expect(cacheControl?.value).toBe(
+      'private, no-store, no-cache, must-revalidate'
+    );
   });
 });

@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cacheLife, cacheTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { Course, UpdateCourseDTO } from './dto';
 import { getPagination } from '../utils';
@@ -9,80 +10,6 @@ type CourseSort = 'newest' | 'oldest' | 'popular';
 type CourseFilter = 'beginner' | 'intermediate' | 'advanced' | 'unregistered';
 type AdminCourseFilter = 'draft' | 'published' | 'archived' | CourseFilter;
 export class CourseDAL {
-  private static readonly courseSelect = {
-    id: true,
-    title: true,
-    description: true,
-    thumbnail: true,
-    level: true,
-    duration: true,
-    slug: true,
-  };
-
-  private static readonly chapterSelect = { id: true, title: true };
-
-  private static readonly lessonSelect = {
-    id: true,
-    title: true,
-    content: true,
-    thumbnail: true,
-    video: true,
-  };
-
-  private static getSortCriteria(
-    sort?: CourseSort
-  ): Prisma.CourseOrderByWithRelationInput {
-    switch (sort) {
-      case 'oldest':
-        return { createdAt: 'asc' };
-      case 'newest':
-        return { createdAt: 'desc' };
-      case 'popular':
-        return { enrollments: { _count: 'desc' } };
-      default:
-        return { createdAt: 'desc' };
-    }
-  }
-
-  private static getAdminCourseFilter(
-    filter?: AdminCourseFilter
-  ): Prisma.CourseWhereInput | undefined {
-    switch (filter) {
-      case 'draft':
-        return { status: 'Draft' };
-      case 'published':
-        return { status: 'Published' };
-      case 'archived':
-        return { status: 'Archived' };
-      case 'beginner':
-        return { level: 'Beginner' };
-      case 'intermediate':
-        return { level: 'Intermediate' };
-      case 'advanced':
-        return { level: 'Advanced' };
-      default:
-        return undefined;
-    }
-  }
-
-  private static getPublicCourseFilter(
-    filter?: CourseFilter,
-    userId?: string
-  ): Prisma.CourseWhereInput | undefined {
-    switch (filter) {
-      case 'beginner':
-        return { level: 'Beginner' };
-      case 'intermediate':
-        return { level: 'Intermediate' };
-      case 'advanced':
-        return { level: 'Advanced' };
-      case 'unregistered':
-        return userId ? { enrollments: { none: { userId } } } : undefined;
-      default:
-        return undefined;
-    }
-  }
-
   static async create(data: Course, userId: string) {
     return prisma.$transaction(async (tx) => {
       const course = await tx.course.create({
@@ -94,144 +21,19 @@ export class CourseDAL {
   }
 
   static async findMany(params: QueryParams) {
-    const { page, pageSize, query, filter, sort } = params;
-    const { offset, limit } = getPagination({ page, pageSize });
-
-    const where: Prisma.CourseWhereInput = {
-      ...this.getAdminCourseFilter(filter as AdminCourseFilter),
-    };
-
-    if (query) {
-      where.OR = [
-        {
-          title: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-        {
-          description: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-      ];
-    }
-
-    const [courses, totalCourses] = await Promise.all([
-      prisma.course.findMany({
-        where,
-        orderBy: this.getSortCriteria(sort as CourseSort),
-        select: { ...this.courseSelect, status: true },
-        skip: offset,
-        take: limit,
-      }),
-      prisma.course.count({ where }),
-    ]);
-
-    return { courses, totalCourses };
+    return cachedFindMany(params);
   }
 
   static async publicFindMany(params: QueryParams & { userId?: string }) {
-    const { page, pageSize, query, filter, sort, userId } = params;
-    const { offset, limit } = getPagination({ page, pageSize });
-
-    const where: Prisma.CourseWhereInput = {
-      ...this.getPublicCourseFilter(filter as CourseFilter, userId),
-      status: 'Published',
-    };
-
-    if (query) {
-      where.OR = [
-        {
-          title: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-        {
-          description: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-      ];
-    }
-
-    const courses = await prisma.course.findMany({
-      where,
-      orderBy: this.getSortCriteria(sort as CourseSort),
-      select: { ...this.courseSelect, category: true },
-      skip: offset,
-      take: limit,
-    });
-
-    const totalCourses = await prisma.course.count({ where });
-
-    return { courses, totalCourses };
+    return cachedPublicFindMany(params);
   }
 
   static async findById(id: string) {
-    const course = await prisma.course.findUnique({
-      where: { id },
-      select: {
-        ...this.courseSelect,
-        status: true,
-        readme: true,
-        category: true,
-        chapters: {
-          orderBy: { position: 'asc' },
-          select: {
-            ...this.chapterSelect,
-            position: true,
-            lessons: {
-              orderBy: { position: 'asc' },
-              select: { ...this.lessonSelect, position: true },
-            },
-          },
-        },
-      },
-    });
-
-    return course;
+    return cachedFindById(id);
   }
 
   static async findBySlug(slug: string, userId?: string) {
-    const course = await prisma.course.findUnique({
-      where: { slug },
-      select: {
-        ...this.courseSelect,
-        readme: true,
-        category: true,
-        chapters: {
-          orderBy: { position: 'asc' },
-          select: {
-            ...this.chapterSelect,
-            lessons: {
-              orderBy: { position: 'asc' },
-              select: this.lessonSelect,
-            },
-          },
-        },
-        ...(userId
-          ? {
-              enrollments: {
-                where: { userId },
-                select: { id: true },
-              },
-            }
-          : {}),
-      },
-    });
-
-    if (!course) return null;
-
-    const { enrollments, ...rest } = course;
-
-    return {
-      ...rest,
-      isEnrolled: userId ? (enrollments?.length ?? 0) > 0 : false,
-    };
+    return cachedFindBySlug(slug, userId);
   }
 
   static async findSlug(id: string) {
@@ -269,43 +71,292 @@ export class CourseDAL {
   }
 
   static async listEnrolled(userId: string, params: QueryParams) {
-    const { page, pageSize, query, filter, sort } = params;
-    const { offset, limit } = getPagination({ page, pageSize });
+    return cachedListEnrolled(userId, params);
+  }
+}
 
-    const where: Prisma.CourseWhereInput = {
-      ...this.getPublicCourseFilter(filter as CourseFilter, userId),
-      enrollments: {
-        some: { userId },
+const courseSelect = {
+  id: true,
+  title: true,
+  description: true,
+  thumbnail: true,
+  level: true,
+  duration: true,
+  slug: true,
+};
+
+const chapterSelect = { id: true, title: true };
+
+const lessonSelect = {
+  id: true,
+  title: true,
+  content: true,
+  thumbnail: true,
+  video: true,
+};
+
+function getSortCriteria(
+  sort?: CourseSort
+): Prisma.CourseOrderByWithRelationInput {
+  switch (sort) {
+    case 'oldest':
+      return { createdAt: 'asc' };
+    case 'newest':
+      return { createdAt: 'desc' };
+    case 'popular':
+      return { enrollments: { _count: 'desc' } };
+    default:
+      return { createdAt: 'desc' };
+  }
+}
+
+function getAdminCourseFilter(
+  filter?: AdminCourseFilter
+): Prisma.CourseWhereInput | undefined {
+  switch (filter) {
+    case 'draft':
+      return { status: 'Draft' };
+    case 'published':
+      return { status: 'Published' };
+    case 'archived':
+      return { status: 'Archived' };
+    case 'beginner':
+      return { level: 'Beginner' };
+    case 'intermediate':
+      return { level: 'Intermediate' };
+    case 'advanced':
+      return { level: 'Advanced' };
+    default:
+      return undefined;
+  }
+}
+
+function getPublicCourseFilter(
+  filter?: CourseFilter,
+  userId?: string
+): Prisma.CourseWhereInput | undefined {
+  switch (filter) {
+    case 'beginner':
+      return { level: 'Beginner' };
+    case 'intermediate':
+      return { level: 'Intermediate' };
+    case 'advanced':
+      return { level: 'Advanced' };
+    case 'unregistered':
+      return userId ? { enrollments: { none: { userId } } } : undefined;
+    default:
+      return undefined;
+  }
+}
+
+async function cachedFindMany(params: QueryParams) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses');
+
+  const { page, pageSize, query, filter, sort } = params;
+  const { offset, limit } = getPagination({ page, pageSize });
+
+  const where: Prisma.CourseWhereInput = {
+    ...getAdminCourseFilter(filter as AdminCourseFilter),
+  };
+
+  if (query) {
+    where.OR = [
+      {
+        title: {
+          contains: query,
+          mode: 'insensitive',
+        },
       },
-    };
-
-    if (query) {
-      where.OR = [
-        {
-          title: {
-            contains: query,
-            mode: 'insensitive',
-          },
+      {
+        description: {
+          contains: query,
+          mode: 'insensitive',
         },
-        {
-          description: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-      ];
-    }
+      },
+    ];
+  }
 
-    const courses = await prisma.course.findMany({
+  const [courses, totalCourses] = await Promise.all([
+    prisma.course.findMany({
       where,
-      orderBy: this.getSortCriteria(sort as CourseSort),
-      select: { ...this.courseSelect, category: true },
+      orderBy: getSortCriteria(sort as CourseSort),
+      select: { ...courseSelect, status: true },
       skip: offset,
       take: limit,
-    });
+    }),
+    prisma.course.count({ where }),
+  ]);
 
-    const totalCourses = await prisma.course.count({ where });
+  return { courses, totalCourses };
+}
 
-    return { courses, totalCourses };
+async function cachedPublicFindMany(params: QueryParams & { userId?: string }) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses');
+  if (params.userId && params.filter === 'unregistered') {
+    cacheTag(`enrolled-courses:${params.userId}`);
   }
+
+  const { page, pageSize, query, filter, sort, userId } = params;
+  const { offset, limit } = getPagination({ page, pageSize });
+
+  const where: Prisma.CourseWhereInput = {
+    ...getPublicCourseFilter(filter as CourseFilter, userId),
+    status: 'Published',
+  };
+
+  if (query) {
+    where.OR = [
+      {
+        title: {
+          contains: query,
+          mode: 'insensitive',
+        },
+      },
+      {
+        description: {
+          contains: query,
+          mode: 'insensitive',
+        },
+      },
+    ];
+  }
+
+  const [courses, totalCourses] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      orderBy: getSortCriteria(sort as CourseSort),
+      select: { ...courseSelect, category: true },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.course.count({ where }),
+  ]);
+
+  return { courses, totalCourses };
+}
+
+async function cachedFindById(id: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses', `course:${id}`);
+
+  const course = await prisma.course.findUnique({
+    where: { id },
+    select: {
+      ...courseSelect,
+      status: true,
+      readme: true,
+      category: true,
+      chapters: {
+        orderBy: { position: 'asc' },
+        select: {
+          ...chapterSelect,
+          position: true,
+          lessons: {
+            orderBy: { position: 'asc' },
+            select: { ...lessonSelect, position: true },
+          },
+        },
+      },
+    },
+  });
+
+  return course;
+}
+
+async function cachedFindBySlug(slug: string, userId?: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses');
+  if (userId) {
+    cacheTag(`enrolled-courses:${userId}`);
+  }
+
+  const course = await prisma.course.findUnique({
+    where: { slug },
+    select: {
+      ...courseSelect,
+      readme: true,
+      category: true,
+      chapters: {
+        orderBy: { position: 'asc' },
+        select: {
+          ...chapterSelect,
+          lessons: {
+            orderBy: { position: 'asc' },
+            select: lessonSelect,
+          },
+        },
+      },
+      ...(userId
+        ? {
+            enrollments: {
+              where: { userId },
+              select: { id: true },
+            },
+          }
+        : {}),
+    },
+  });
+
+  if (!course) return null;
+
+  cacheTag(`course:${course.id}`);
+
+  const { enrollments, ...rest } = course;
+
+  return {
+    ...rest,
+    isEnrolled: userId ? (enrollments?.length ?? 0) > 0 : false,
+  };
+}
+
+async function cachedListEnrolled(userId: string, params: QueryParams) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses', `enrolled-courses:${userId}`);
+
+  const { page, pageSize, query, filter, sort } = params;
+  const { offset, limit } = getPagination({ page, pageSize });
+
+  const where: Prisma.CourseWhereInput = {
+    ...getPublicCourseFilter(filter as CourseFilter, userId),
+    enrollments: {
+      some: { userId },
+    },
+  };
+
+  if (query) {
+    where.OR = [
+      {
+        title: {
+          contains: query,
+          mode: 'insensitive',
+        },
+      },
+      {
+        description: {
+          contains: query,
+          mode: 'insensitive',
+        },
+      },
+    ];
+  }
+
+  const [courses, totalCourses] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      orderBy: getSortCriteria(sort as CourseSort),
+      select: { ...courseSelect, category: true },
+      skip: offset,
+      take: limit,
+    }),
+    prisma.course.count({ where }),
+  ]);
+
+  return { courses, totalCourses };
 }

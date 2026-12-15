@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
     optimizeCss: true,
     staleTimes: {
-      dynamic: 60,
-      static: 300,
+      dynamic: 300,
+      static: 3600,
     },
   },
   images: {
@@ -43,33 +43,15 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
-    const noStoreHeaders = [
-      {
-        key: 'Cache-Control',
-        value: 'private, no-store, no-cache, must-revalidate',
-      },
-    ];
-
     return [
       {
         source: '/api/auth/:path*',
-        headers: noStoreHeaders,
-      },
-      {
-        source: '/login/:path*',
-        headers: noStoreHeaders,
-      },
-      {
-        source: '/courses/:path*',
-        headers: noStoreHeaders,
-      },
-      {
-        source: '/dashboard/:path*',
-        headers: noStoreHeaders,
-      },
-      {
-        source: '/admin/:path*',
-        headers: noStoreHeaders,
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'private, no-store, no-cache, must-revalidate',
+          },
+        ],
       },
     ];
   },
