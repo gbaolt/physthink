@@ -10,8 +10,8 @@ import sys
 sys.dont_write_bytecode = True
 
 from common import (
-    STATE_DIR,
     delete_temp_sessions,
+    discover_state_ports,
     log_path,
     read_port_state,
     stop_pid,
@@ -19,25 +19,12 @@ from common import (
 )
 
 
-def _discover_ports(port: int | None) -> list[int]:
-    if port is not None:
-        return [port]
-    if not STATE_DIR.exists():
-        return []
-    ports: list[int] = []
-    for path in sorted(STATE_DIR.glob("state-*.json")):
-        suffix = path.stem.removeprefix("state-")
-        if suffix.isdigit():
-            ports.append(int(suffix))
-    return ports
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Clean up temporary state created by drive.py")
     parser.add_argument("--port", type=int, default=None, help="Clean only state for this port")
     args = parser.parse_args()
 
-    ports = _discover_ports(args.port)
+    ports = [args.port] if args.port is not None else discover_state_ports()
     stopped_pids: list[int] = []
     deleted_sessions = 0
     errors: list[str] = []
@@ -65,7 +52,7 @@ def main() -> int:
                 errors.append(f"port {port}: delete session {remaining_session}: {exc}")
 
         try:
-            write_port_state(port, remaining_pid, remaining_session)
+            write_port_state(port, pid=remaining_pid, session_id=remaining_session)
         except Exception as exc:
             errors.append(f"port {port}: update state file: {exc}")
 

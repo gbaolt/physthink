@@ -49,12 +49,27 @@ class Fixtures:
         return missing
 
 
+_UNSET: Any = object()
+
+
 def state_path(port: int) -> Path:
     return STATE_DIR / f"state-{port}.json"
 
 
 def log_path(port: int) -> Path:
     return STATE_DIR / f"server-{port}.log"
+
+
+def discover_state_ports() -> list[int]:
+    if not STATE_DIR.exists():
+        return []
+    ports: set[int] = set()
+    for pattern, prefix in (("state-*.json", "state-"), ("server-*.log", "server-")):
+        for path in STATE_DIR.glob(pattern):
+            suffix = path.stem.removeprefix(prefix)
+            if suffix.isdigit():
+                ports.add(int(suffix))
+    return sorted(ports)
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:
@@ -143,17 +158,40 @@ def read_port_state(port: int) -> dict[str, Any]:
         return {"port": port, "pid": None, "session_id": None}
 
 
-def write_port_state(port: int, pid: int | None, session_id: str | None) -> None:
+def write_port_state(
+    port: int,
+    *,
+    pid: Any = _UNSET,
+    session_id: Any = _UNSET,
+) -> None:
+    current = read_port_state(port)
+    next_pid = current["pid"] if pid is _UNSET else pid
+    next_session_id = current["session_id"] if session_id is _UNSET else session_id
+
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     path = state_path(port)
-    if pid is None and session_id is None:
+    if next_pid is None and next_session_id is None:
         if path.exists():
             path.unlink()
         return
     path.write_text(
-        json.dumps({"port": port, "pid": pid, "session_id": session_id}, indent=2),
+        json.dumps({"port": port, "pid": next_pid, "session_id": next_session_id}, indent=2),
         encoding="utf-8",
     )
+
+
+def _signal_posix_target(pid: int, sig: int) -> bool:
+    try:
+        pgid = os.getpgid(pid)
+        if pgid == pid and pgid != os.getpgrp():
+            os.killpg(pgid, sig)
+        else:
+            os.kill(pid, sig)
+        return True
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
 
 
 def stop_pid(pid: int) -> bool:
@@ -167,15 +205,8 @@ def stop_pid(pid: int) -> bool:
         )
         # Return code 128 on Windows means process was already gone.
         return res.returncode in (0, 128)
-    try:
-        os.killpg(os.getpgid(pid), signal.SIGTERM)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            return True
+    if not _signal_posix_target(pid, signal.SIGTERM):
+        return False
 
     deadline = time.time() + 5.0
     while time.time() < deadline:
@@ -184,16 +215,35 @@ def stop_pid(pid: int) -> bool:
             time.sleep(0.1)
         except ProcessLookupError:
             return True
-    try:
-        os.killpg(os.getpgid(pid), signal.SIGKILL)
-    except ProcessLookupError:
+        except PermissionError:
+            return False
+    return _signal_posix_target(pid, signal.SIGKILL)
+
+
+def stop_process(proc: subprocess.Popen[str]) -> bool:
+    if proc.poll() is not None:
         return True
-    except PermissionError:
+    if os.name == "nt":
+        stopped = stop_pid(proc.pid)
         try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
+            proc.wait(timeout=5)
+            return stopped and proc.poll() is not None
+        except subprocess.TimeoutExpired:
+            return False
+
+    if not _signal_posix_target(proc.pid, signal.SIGTERM):
+        return False
+    try:
+        proc.wait(timeout=5)
+        return True
+    except subprocess.TimeoutExpired:
+        if not _signal_posix_target(proc.pid, signal.SIGKILL):
+            return False
+        try:
+            proc.wait(timeout=5)
             return True
-    return True
+        except subprocess.TimeoutExpired:
+            return False
 
 
 def discover_fixtures(root: Path = REPO_ROOT) -> Fixtures:

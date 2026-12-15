@@ -32,7 +32,7 @@ from common import (
     load_env,
     log_path,
     make_signed_session_cookie,
-    stop_pid,
+    stop_process,
     wait_for_port_free,
     write_port_state,
 )
@@ -179,18 +179,15 @@ def classify_resource(url: str, resource_type: str) -> str:
     return "other"
 
 
-def stop_server(proc: subprocess.Popen[str], port: int, session_id: str | None) -> None:
-    stopped = stop_pid(proc.pid)
-    try:
-        proc.wait(timeout=5)
-    except Exception:
-        stopped = False
-    if stopped and proc.poll() is not None:
-        write_port_state(port, None, session_id)
-    wait_for_port_free(port, timeout=5.0)
+def stop_server(proc: subprocess.Popen[str], port: int) -> bool:
+    stopped = stop_process(proc)
+    if stopped:
+        write_port_state(port, pid=None)
+    port_freed = wait_for_port_free(port, timeout=5.0)
+    return stopped and port_freed
 
 
-def start_server(port: int, session_id: str, log_handle: Any) -> subprocess.Popen[str]:
+def start_server(port: int, log_handle: Any) -> subprocess.Popen[str]:
     if not wait_for_port_free(port, timeout=5.0):
         raise RuntimeError(f"port {port} did not become free before server start")
 
@@ -210,9 +207,9 @@ def start_server(port: int, session_id: str, log_handle: Any) -> subprocess.Pope
         popen_kwargs["start_new_session"] = True
 
     proc = subprocess.Popen(["bunx", "next", "start", "-p", str(port)], **popen_kwargs)
-    write_port_state(port, proc.pid, session_id)
 
     try:
+        write_port_state(port, pid=proc.pid)
         deadline = time.time() + 30.0
         base = f"http://localhost:{port}"
         while time.time() < deadline:
@@ -226,7 +223,7 @@ def start_server(port: int, session_id: str, log_handle: Any) -> subprocess.Pope
                 time.sleep(0.2)
         raise RuntimeError(f"next start did not become ready on port {port} within 30s")
     except BaseException:
-        stop_server(proc, port, session_id)
+        stop_server(proc, port)
         raise
 
 
@@ -342,7 +339,6 @@ def run_pass(
 def execute_run(
     browser: Browser,
     port: int,
-    session_id: str,
     signed_cookie: str,
     routes: list[RouteSpec],
     screenshots_dir: Path | None,
@@ -350,7 +346,9 @@ def execute_run(
     log_handle: Any,
 ) -> RunSample:
     base = f"http://localhost:{port}"
-    proc = start_server(port, session_id, log_handle)
+    proc = start_server(port, log_handle)
+    sample: RunSample | None = None
+    run_error: BaseException | None = None
     try:
         context = browser.new_context(viewport={"width": 1280, "height": 800})
         try:
@@ -375,11 +373,18 @@ def execute_run(
 
             cold = run_pass(page, cdp, base, routes, screenshots_dir, evidence)
             warm = run_pass(page, cdp, base, routes, None, evidence)
-            return RunSample(cold=cold, warm=warm)
+            sample = RunSample(cold=cold, warm=warm)
         finally:
             context.close()
+    except BaseException as exc:
+        run_error = exc
+        raise
     finally:
-        stop_server(proc, port, session_id)
+        stopped_ok = stop_server(proc, port)
+        if not stopped_ok and run_error is None:
+            raise RuntimeError(f"failed to stop next start (pid={proc.pid}) on port {port}")
+    assert sample is not None
+    return sample
 
 
 def _median(vals: list[float]) -> float:
@@ -513,11 +518,11 @@ def main() -> int:
 
     session_id = f"verify_sess_{os.getpid()}_{secrets.token_hex(6)}"
     session_token = f"verify_tok_{secrets.token_urlsafe(24)}"
-    write_port_state(args.port, None, session_id)
+    write_port_state(args.port, session_id=session_id)
     try:
         create_temp_session(session_id, session_token, fixtures.user_id or "")
     except Exception as exc:
-        write_port_state(args.port, None, None)
+        write_port_state(args.port, session_id=None)
         return emit_error(args.feature, args.runs, f"create temp session failed: {exc}")
 
     signed_cookie = make_signed_session_cookie(session_token, secret)
@@ -537,7 +542,6 @@ def main() -> int:
                             execute_run(
                                 browser=browser,
                                 port=args.port,
-                                session_id=session_id,
                                 signed_cookie=signed_cookie,
                                 routes=routes,
                                 screenshots_dir=shot_dir,
@@ -559,7 +563,7 @@ def main() -> int:
     finally:
         try:
             delete_temp_sessions([session_id])
-            write_port_state(args.port, None, None)
+            write_port_state(args.port, session_id=None)
         except Exception:
             # Leave session_id in port state so cleanup.py can retry deletion.
             pass
