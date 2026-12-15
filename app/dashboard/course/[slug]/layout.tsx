@@ -5,15 +5,13 @@ import { Suspense } from 'react';
 import { CourseSidebarSkeleton } from '@/modules/home/dashboard/layout/loading';
 import { FloatingSidebarTrigger } from '@/modules/home/dashboard/components/course-sidebar/floating-trigger';
 
-export default async function CourseSlugLayout({
+export default function CourseSlugLayout({
   children,
   params,
 }: {
   children: React.ReactNode;
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-
   return (
     <main className="relative mx-auto">
       <Navbar />
@@ -27,7 +25,7 @@ export default async function CourseSlugLayout({
         breakpoint={1024}
       >
         <Suspense fallback={<CourseSidebarSkeleton />}>
-          <CourseSidebar slug={slug} />
+          <CourseSidebar params={params} />
         </Suspense>
         <SidebarInset>
           <FloatingSidebarTrigger />

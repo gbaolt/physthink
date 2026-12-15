@@ -1,6 +1,11 @@
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
 import { orpc } from '@/lib/orpc';
+import { CourseDAL } from '@/app/server/course/dal';
+import { CoursePreviewDTO } from '@/app/server/course/dto';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getQueryClient } from '@/lib/query/hydration';
 import { MarkdownPreview } from '@/components/editor/markdown/preview';
 import { ContentPreview } from '@/modules/home/courses/components/content-preview';
@@ -9,17 +14,34 @@ import { ChartColumnBig, Clock, School } from 'lucide-react';
 import Image from 'next/image';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 
-export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
-  const { slug } = await params;
+async function EnrollCardWithStatus({ course }: { course: CoursePreviewDTO }) {
   const queryClient = getQueryClient();
-  const queryOptions = orpc.course.getPublic.queryOptions({ input: { slug } });
-
-  const course = await queryClient.fetchQuery(queryOptions);
   const { isEnrolled } = await queryClient.fetchQuery(
     orpc.course.getEnrollmentStatus.queryOptions({
       input: { courseId: course.id },
     })
   );
+
+  return <EnrollCard course={course} isEnrolled={isEnrolled} />;
+}
+
+function EnrollCardFallback() {
+  return (
+    <div className="order-2 col-span-1">
+      <div className="sticky top-20">
+        <Skeleton className="h-[440px] w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
+  const { slug } = await params;
+  const course = await CourseDAL.findBySlug(slug);
+  if (!course) {
+    notFound();
+  }
+
   const chaptersCount = course.chapters.length;
   const lessonsCount = course.chapters.reduce(
     (total, chapter) => total + chapter.lessons.length,
@@ -90,7 +112,9 @@ export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
         </div>
       </div>
 
-      <EnrollCard course={course} isEnrolled={isEnrolled} />
+      <Suspense fallback={<EnrollCardFallback />}>
+        <EnrollCardWithStatus course={course} />
+      </Suspense>
     </>
   );
 };
