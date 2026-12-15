@@ -1,5 +1,4 @@
 import { authorized } from '@/app/middleware/auth';
-import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
 import { readSecurityMiddleware } from '@/app/middleware/arcjet/read';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
 import { QueryParamsSchema } from '@/lib/validations';
@@ -23,7 +22,6 @@ export const create = authorized
     path: '/workspace/create',
     tags: ['workspace'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(CreateWorkspaceSchema)
   .output(WorkspaceSummarySchema)
@@ -39,7 +37,6 @@ export const list = authorized
     path: '/workspace/list',
     tags: ['workspace'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(QueryParamsSchema)
   .output(WorkspaceListSchema)
@@ -54,7 +51,6 @@ export const get = authorized
     path: '/workspace/get',
     tags: ['workspace'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(GetWorkspaceSchema)
   .output(WorkspaceDetailSchema)
@@ -72,7 +68,6 @@ export const update = authorized
     path: '/workspace/update',
     tags: ['workspace'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateWorkspaceSchema)
   .handler(async ({ input, context, errors }) => {
@@ -89,7 +84,6 @@ export const remove = authorized
     path: '/workspace/delete',
     tags: ['workspace'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(DeleteWorkspaceSchema)
   .handler(async ({ input, context, errors }) => {
@@ -108,7 +102,6 @@ export const updateMessageFeedback = authorized
     path: '/workspace/message/feedback',
     tags: ['workspace', 'chat'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateResponseFeedbackSchema)
   .handler(async ({ input, context, errors }) => {
@@ -127,7 +120,6 @@ export const updateReasoningDurations = authorized
     path: '/workspace/message/reasoning-durations',
     tags: ['workspace', 'chat'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateReasoningDurationsSchema)
   .handler(async ({ input, context }) => {

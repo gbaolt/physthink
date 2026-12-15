@@ -1,5 +1,4 @@
 import { authorized } from '@/app/middleware/auth';
-import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
 import { writeSecurityMiddleware } from '@/app/middleware/arcjet/write';
 import { streamToEventIterator } from '@orpc/server';
 import {
@@ -45,7 +44,6 @@ export const sendChat = authorized
     path: '/workspace/chat/send',
     tags: ['workspace', 'chat'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(SendChatMessageSchema)
   .handler(async ({ input, context, errors }) => {

@@ -1,6 +1,5 @@
 import { generateText } from 'ai';
 import { authorized } from '@/app/middleware/auth';
-import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
 import { readSecurityMiddleware } from '@/app/middleware/arcjet/read';
 import { GenerateTextInputSchema, GenerateTextOutputSchema } from './dto';
 import type { K2ThinkChatModel } from './chat-settings';
@@ -12,7 +11,6 @@ export const generate = authorized
     path: '/k2think/generate',
     tags: ['k2think'],
   })
-  .use(standardSecurityMiddleware)
   .use(readSecurityMiddleware)
   .input(GenerateTextInputSchema)
   .output(GenerateTextOutputSchema)

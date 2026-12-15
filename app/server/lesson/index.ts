@@ -55,7 +55,6 @@ export const createLesson = admin
     path: '/lesson/create',
     tags: ['lesson'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(CreateLessonSchema)
   .handler(async ({ input }) => {
@@ -74,7 +73,6 @@ export const updateLesson = admin
     path: '/lesson/update',
     tags: ['lesson'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateLessonSchema)
   .output(LessonConfigSchema)
@@ -97,7 +95,6 @@ export const updateLessonTitle = admin
     path: '/lesson/update-title',
     tags: ['lesson'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(UpdateLessonTitleSchema)
   .handler(async ({ input }) => {
@@ -117,7 +114,6 @@ export const deleteLesson = admin
     path: '/lesson/delete',
     tags: ['lesson'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(DeleteLessonSchema)
   .handler(async ({ input }) => {
@@ -137,7 +133,6 @@ export const reorderLesson = admin
     path: '/lesson/reorder',
     tags: ['lesson'],
   })
-  .use(standardSecurityMiddleware)
   .use(writeSecurityMiddleware)
   .input(ReorderLessonSchema)
   .handler(async ({ input }) => {

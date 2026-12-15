@@ -40,6 +40,10 @@ export class CourseDAL {
     return cachedIsEnrolled(courseId, userId);
   }
 
+  static async isEnrolledBySlug(slug: string, userId: string) {
+    return cachedIsEnrolledBySlug(slug, userId);
+  }
+
   static async findSlug(id: string) {
     const course = await prisma.course.findUnique({
       where: { id },
@@ -304,6 +308,23 @@ async function cachedIsEnrolled(courseId: string, userId: string) {
     where: { courseId, userId },
     select: { id: true },
   });
+
+  return enrollment !== null;
+}
+
+async function cachedIsEnrolledBySlug(slug: string, userId: string) {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('courses', `enrolled-courses:${userId}`);
+
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { userId, course: { slug } },
+    select: { courseId: true },
+  });
+
+  if (enrollment) {
+    cacheTag(`course:${enrollment.courseId}`);
+  }
 
   return enrollment !== null;
 }

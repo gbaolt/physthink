@@ -1,11 +1,8 @@
-import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { orpc } from '@/lib/orpc';
 import { CourseDAL } from '@/app/server/course/dal';
+import { getServerSession } from '@/lib/session';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query/hydration';
 import { MarkdownPreview } from '@/components/editor/markdown/preview';
 import { ContentPreview } from '@/modules/home/courses/components/content-preview';
 import { EnrollCard } from '@/modules/home/courses/components/enroll-card';
@@ -14,20 +11,14 @@ import { ChartColumnBig, Clock, School } from 'lucide-react';
 import Image from 'next/image';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 
-async function EnrollStatusButton({ courseId }: { courseId: string }) {
-  const queryClient = getQueryClient();
-  const { isEnrolled } = await queryClient.fetchQuery(
-    orpc.course.getEnrollmentStatus.queryOptions({
-      input: { courseId },
-    })
-  );
-
-  return <EnrollButton courseId={courseId} isEnrolled={isEnrolled} />;
-}
-
 export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
   const { slug } = await params;
-  const course = await CourseDAL.findBySlug(slug);
+  const [course, isEnrolled] = await Promise.all([
+    CourseDAL.findBySlug(slug),
+    getServerSession().then((session) =>
+      session?.user ? CourseDAL.isEnrolledBySlug(slug, session.user.id) : false
+    ),
+  ]);
   if (!course) {
     notFound();
   }
@@ -106,11 +97,7 @@ export const Preview = async ({ params }: Pick<RouteParams, 'params'>) => {
         level={course.level}
         duration={course.duration}
         totalLessons={lessonsCount}
-        action={
-          <Suspense fallback={<Skeleton className="h-10 w-full rounded-md" />}>
-            <EnrollStatusButton courseId={course.id} />
-          </Suspense>
-        }
+        action={<EnrollButton courseId={course.id} isEnrolled={isEnrolled} />}
       />
     </>
   );
