@@ -36,13 +36,15 @@ export class CodeBlockNode extends DecoratorNode<JSX.Element> {
   static clone(node: CodeBlockNode): CodeBlockNode {
     return new CodeBlockNode(node.__language, node.__code, node.__key);
   }
-
+  
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   static importJSON(serializedNode: any): CodeBlockNode {
     const language = serializedNode.language || 'text';
     let codeStr = '';
 
     if (serializedNode.children && Array.isArray(serializedNode.children)) {
       codeStr = serializedNode.children
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .map((child: any) => {
           if (child.type === 'linebreak') {
             return '\n';
@@ -112,6 +114,7 @@ export class CodeBlockNode extends DecoratorNode<JSX.Element> {
             {(item) => (
               <CodeBlockItem key={item.language} value={item.language}>
                 <Suspense fallback={<div>Loading...</div>}>
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   <CodeBlockContent language={item.language as any}>
                     {item.code}
                   </CodeBlockContent>

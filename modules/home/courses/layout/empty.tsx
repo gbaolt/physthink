@@ -19,8 +19,8 @@ export function EmptyCourseList() {
         </EmptyMedia>
         <EmptyTitle>No Courses Found</EmptyTitle>
         <EmptyDescription>
-          There's currently no courses yet. <br />
-          Please return when there're courses available.
+          There&apos;s currently no courses yet. <br />
+          Please return when there&apos;re courses available.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

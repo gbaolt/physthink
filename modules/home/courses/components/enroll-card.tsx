@@ -56,7 +56,7 @@ export const EnrollCard = ({ course }: EnrollCardProps) => {
             </div>
 
             <div className="space-y-3">
-              <h4 className="text-base font-medium">What you'll get:</h4>
+              <h4 className="text-base font-medium">What you&apos;ll get:</h4>
               <Card className="bg-muted/50 dark:bg-background/50 gap-0 py-0">
                 <div className="flex items-center justify-between gap-2 p-3">
                   <div className="flex items-center gap-2">

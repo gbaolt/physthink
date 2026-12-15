@@ -24,6 +24,7 @@
 .DS_Store
 *.pem
 .codegraph
+.eslintcache
 
 # debug
 npm-debug.log*
