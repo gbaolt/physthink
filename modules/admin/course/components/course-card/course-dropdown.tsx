@@ -38,7 +38,7 @@ export const CourseDropdownMenu = ({
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href={`/admin/courses/${slug}` as Route}>
+            <Link href={`/courses/${slug}` as Route}>
               <EyeIcon className="mr-1 opacity-60" />
               Preview Course
             </Link>
