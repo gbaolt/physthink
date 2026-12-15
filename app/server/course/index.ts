@@ -1,11 +1,10 @@
 import z from 'zod';
 import { CourseDAL } from './dal';
+import { queryPublicCourses } from './queries';
 import { prisma } from '@/lib/prisma';
 import { admin, adminRead } from '@/app/middleware/admin';
-import { authorized } from '@/app/middleware/auth';
+import { authorized, getContextSession } from '@/app/middleware/auth';
 import { base } from '@/app/middleware';
-import { auth } from '@/lib/auth';
-import { getServerSession } from '@/lib/session';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CourseSchema, QueryParamsSchema } from '@/lib/validations';
 import { standardSecurityMiddleware } from '@/app/middleware/arcjet/standard';
@@ -84,20 +83,11 @@ export const listPublicCourses = base
   .input(QueryParamsSchema)
   .output(PublicCourseListSchema)
   .handler(async ({ input, context, errors }) => {
-    let userId: string | undefined;
-    if (input.filter === 'unregistered') {
-      const session = context.request
-        ? await auth.api.getSession({ headers: context.headers })
-        : await getServerSession();
+    return queryPublicCourses(input, async () => {
+      const session = await getContextSession(context);
       if (!session?.user) throw errors.UNAUTHORIZED();
-      userId = session.user.id;
-    }
-
-    const courses = await CourseDAL.publicFindMany({
-      ...input,
-      ...(userId ? { userId } : {}),
+      return session.user.id;
     });
-    return courses;
   });
 
 export const getCourse = adminRead
@@ -165,9 +155,7 @@ export const getEnrollmentStatus = base
   .input(z.object({ courseId: z.string() }))
   .output(CourseEnrollmentStatusSchema)
   .handler(async ({ input, context }) => {
-    const session = context.request
-      ? await auth.api.getSession({ headers: context.headers })
-      : await getServerSession();
+    const session = await getContextSession(context);
     if (!session?.user) return { isEnrolled: false };
 
     return {

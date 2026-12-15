@@ -1,6 +1,6 @@
 import { CourseDAL } from '@/app/server/course/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireAdminSession } from '@/lib/session';
-import { QueryParamsSchema } from '@/lib/validations';
 import { EMPTY_COURSE } from '@/common/constants/states';
 import { DataRenderer } from '@/components/data-renderer';
 import { NextPagination } from '@/components/ui/next-pagination';
@@ -11,20 +11,13 @@ import { GridLayout } from '@/modules/admin/course/layout/grid-layout';
 export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort, filter } = await searchParams;
+  await requireAdminSession();
+  const rawParams = await searchParams;
+  const input = parseSearchQueryParams(rawParams, 6);
+  const { page, pageSize } = rawParams;
 
   const result = await queryFetch({
-    promise: (async () => {
-      const input = QueryParamsSchema.parse({
-        page: page || 1,
-        pageSize: pageSize || 6,
-        query,
-        sort,
-        filter,
-      });
-      await requireAdminSession();
-      return CourseDAL.findMany(input);
-    })(),
+    promise: CourseDAL.findMany(input),
     fallbackMessage: 'Failed to get courses',
   });
 

@@ -1,6 +1,6 @@
 import { CourseDAL } from '@/app/server/course/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireSession } from '@/lib/session';
-import { QueryParamsSchema } from '@/lib/validations';
 import { DataRenderer } from '@/components/data-renderer';
 import { queryFetch } from '@/lib/query/helper';
 import CourseCard from '@/modules/home/courses/components/course-card';
@@ -63,20 +63,13 @@ export const WelcomeBanner = async () => {
 export async function EnrolledCourses({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort, filter } = await searchParams;
+  const session = await requireSession();
+  const rawParams = await searchParams;
+  const input = parseSearchQueryParams(rawParams, 6);
+  const { page, pageSize } = rawParams;
 
   const enrolledResult = await queryFetch({
-    promise: (async () => {
-      const input = QueryParamsSchema.parse({
-        page: page || 1,
-        pageSize: pageSize || 6,
-        query,
-        sort,
-        filter,
-      });
-      const session = await requireSession();
-      return CourseDAL.listEnrolled(session.user.id, input);
-    })(),
+    promise: CourseDAL.listEnrolled(session.user.id, input),
     fallbackMessage: 'Failed to fetch enrolled courses',
   });
 
@@ -119,15 +112,14 @@ export async function EnrolledCourses({
 }
 
 export async function AvailableCourses() {
+  const session = await requireSession();
+
   const availableResult = await queryFetch({
-    promise: (async () => {
-      const session = await requireSession();
-      return CourseDAL.publicFindMany({
-        filter: 'unregistered',
-        pageSize: 4,
-        userId: session.user.id,
-      });
-    })(),
+    promise: CourseDAL.publicFindMany({
+      filter: 'unregistered',
+      pageSize: 4,
+      userId: session.user.id,
+    }),
     fallbackMessage: 'Failed to fetch available courses',
   });
 

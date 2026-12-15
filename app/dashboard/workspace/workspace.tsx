@@ -1,6 +1,6 @@
 import { WorkspaceDAL } from '@/app/server/workspace/dal';
+import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireSession } from '@/lib/session';
-import { QueryParamsSchema } from '@/lib/validations';
 import { DataRenderer } from '@/components/data-renderer';
 import { queryFetch } from '@/lib/query/helper';
 import { WorkspaceCard } from '@/modules/home/workspace/components/workspace-card';
@@ -13,19 +13,13 @@ import { NextPagination } from '@/components/ui/next-pagination';
 export async function WorkspaceList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort } = await searchParams;
+  const session = await requireSession();
+  const rawParams = await searchParams;
+  const input = parseSearchQueryParams(rawParams, 12);
+  const { page, pageSize } = rawParams;
 
   const result = await queryFetch({
-    promise: (async () => {
-      const input = QueryParamsSchema.parse({
-        page: page || 1,
-        pageSize: pageSize || 12,
-        query,
-        sort,
-      });
-      const session = await requireSession();
-      return WorkspaceDAL.findMany(session.user.id, input);
-    })(),
+    promise: WorkspaceDAL.findMany(session.user.id, input),
     fallbackMessage: 'Failed to get workspaces',
   });
 

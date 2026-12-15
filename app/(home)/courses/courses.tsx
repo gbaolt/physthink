@@ -1,6 +1,6 @@
-import { CourseDAL } from '@/app/server/course/dal';
+import { queryPublicCourses } from '@/app/server/course/queries';
+import { parseSearchQueryParams } from '@/app/server/utils';
 import { requireSession } from '@/lib/session';
-import { QueryParamsSchema } from '@/lib/validations';
 import { DataRenderer } from '@/components/data-renderer';
 import { NextPagination } from '@/components/ui/next-pagination';
 import { queryFetch } from '@/lib/query/helper';
@@ -10,25 +10,18 @@ import { EmptyCourseList } from '@/modules/home/courses/layout/empty';
 export async function CourseList({
   searchParams,
 }: Pick<RouteParams, 'searchParams'>) {
-  const { page, pageSize, query, sort, filter } = await searchParams;
+  const rawParams = await searchParams;
+  const input = parseSearchQueryParams(rawParams, 10);
+  const { page, pageSize } = rawParams;
+
+  const userId =
+    input.filter === 'unregistered' ? (await requireSession()).user.id : null;
 
   const result = await queryFetch({
-    promise: (async () => {
-      const input = QueryParamsSchema.parse({
-        page: page || 1,
-        pageSize: pageSize || 10,
-        query,
-        sort,
-        filter,
-      });
-
-      if (input.filter === 'unregistered') {
-        const session = await requireSession();
-        return CourseDAL.publicFindMany({ ...input, userId: session.user.id });
-      }
-
-      return CourseDAL.publicFindMany(input);
-    })(),
+    promise: queryPublicCourses(input, async () => {
+      if (!userId) throw new Error('Unauthorized');
+      return userId;
+    }),
     fallbackMessage: 'Failed to get courses',
   });
 

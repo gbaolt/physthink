@@ -1,41 +1,19 @@
 import { base } from '@/app/middleware';
-import { auth } from '@/lib/auth';
-import { getServerSession } from '@/lib/session';
+import { authorized, freshAuthorized } from '@/app/middleware/auth';
+import { User } from '@/lib/auth';
 import { ORPCError } from '@orpc/server';
 
-function createAdminMiddleware(disableCookieCache: boolean) {
-  return base.middleware(async ({ context, next }) => {
-    const sessionData =
-      !disableCookieCache && !context.request
-        ? await getServerSession()
-        : await auth.api.getSession({
-            headers: context.headers,
-            ...(disableCookieCache
-              ? { query: { disableCookieCache: true } }
-              : {}),
-          });
-
-    if (!sessionData?.session || !sessionData?.user) {
-      throw new ORPCError('UNAUTHORIZED');
-    }
-
-    if (sessionData.user.role !== 'admin') {
+const requireAdminRole = base
+  .$context<{ user: User }>()
+  .middleware(async ({ context, next }) => {
+    if (context.user.role !== 'admin') {
       throw new ORPCError('FORBIDDEN', {
         message: 'Admin access required',
       });
     }
 
-    return next({
-      context: {
-        session: sessionData.session,
-        user: sessionData.user,
-      },
-    });
+    return next();
   });
-}
 
-export const adminMiddleware = createAdminMiddleware(true);
-export const adminReadMiddleware = createAdminMiddleware(false);
-
-export const admin = base.use(adminMiddleware);
-export const adminRead = base.use(adminReadMiddleware);
+export const admin = freshAuthorized.use(requireAdminRole);
+export const adminRead = authorized.use(requireAdminRole);
